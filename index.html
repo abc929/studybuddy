@@ -236,6 +236,16 @@ function populate(){
 }
 populate();
 
+const scienceReadingChecks={
+ "🌲 Science: Forests as Living Watersheds":[
+  {question:"What happens to some rain that lands on leaves in a forest?",options:["It all runs immediately into storm drains.","Some evaporates before reaching the ground, while some moves into soil.","It becomes groundwater without touching the soil.","It is stored permanently in the leaves."],answer:1},
+  {question:"Why can roofs and paved roads make runoff move faster?",options:["They increase the number of tree roots.","They are impervious surfaces that reduce infiltration.","They make rain less intense.","They turn streams into watersheds."],answer:1},
+  {question:"Why does the reading caution against saying tree removal automatically caused every flood?",options:["Floods are caused only by animals.","A flood can never be connected to land use.","Rainfall, soil saturation, topography, drainage, and design can also affect flooding.","Trees prevent every flood."],answer:2},
+  {question:"Which choice best describes the land-use trade-off mentioned for Charles County?",options:["Housing needs can be weighed alongside safe roads, clean streams, and wildlife habitat.","Residents must choose either roads or all trees.","Stormwater ponds remove every flood risk.","Builders should decide without considering residents."],answer:0},
+  {question:"What would make a study of a new neighborhood's flood risk more reliable?",options:["Compare flood reports from one storm and ignore rainfall.","Measure only how many trees were removed.","Compare watershed and streamflow evidence while accounting for rainfall and other possible causes.","Assume any flood after construction was caused by construction."],answer:2}
+ ]
+};
+
 function render(){
  const x=stories[Number(sel.value)];if(!x||completed[x[0]]){area.textContent='🎉 You completed all available readings.';review.replaceChildren();return}
  area.replaceChildren();const title=document.createElement('h3');title.textContent=x[0];area.appendChild(title);
