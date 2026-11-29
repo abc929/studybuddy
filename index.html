@@ -253,6 +253,40 @@ function render(){
  x[1].forEach(p=>{const el=document.createElement('p');el.textContent=p;area.appendChild(el)});
  const audio=document.createElement('div');audio.className='practiceactions';let index=0,run=0,active=false;const status=document.createElement('p');status.className='tiny';function halt(){active=false;run++;window.speechSynthesis?.cancel()}function next(){if(!active||!area.contains(audio))return;if(index>=x[1].length){halt();status.textContent='Story finished!';return}const id=run,u=new SpeechSynthesisUtterance(x[1][index]);u.lang='en-US';u.rate=.9;u.onend=()=>{if(id===run){index++;next()}};status.textContent='Listening · paragraph '+(index+1)+' of '+x[1].length;speechSynthesis.speak(u)}[['▶ Listen',()=>{if(!window.speechSynthesis){status.textContent='Audio unavailable in this browser.';return}halt();if(index>=x[1].length)index=0;active=true;next()}],['⏸ Pause',()=>{halt();status.textContent='Paused'}],['↶ Back',()=>{halt();index=Math.max(0,index-1);status.textContent='Ready to replay paragraph '+(index+1)}]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;audio.append(b)});area.prepend(audio,status);
 
+ if(scienceReadingChecks[x[0]]){
+   review.replaceChildren();
+   const h=document.createElement('h3');h.textContent='🧠 Science reading check · choose the best answer';review.appendChild(h);
+   const note=document.createElement('p');note.textContent='Answer the five questions, then submit. Your score and answers will be saved for Mom to review.';review.appendChild(note);
+   const form=document.createElement('form');form.noValidate=true;
+   const bank=scienceReadingChecks[x[0]];
+   bank.forEach((q,i)=>{
+     const group=document.createElement('fieldset');group.style.cssText='border:1px solid #ead0dc;border-radius:11px;margin:12px 0;padding:12px';
+     const legend=document.createElement('legend');legend.textContent=(i+1)+'. '+q.question;group.appendChild(legend);
+     q.options.forEach((option,j)=>{
+       const label=document.createElement('label');label.style.cssText='display:block;padding:7px';
+       const radio=document.createElement('input');radio.type='radio';radio.name='scienceQ'+i;radio.value=String(j);
+       label.append(radio,document.createTextNode(' '+option));group.appendChild(label);
+     });
+     form.appendChild(group);
+   });
+   const finish=document.createElement('label');finish.style.cssText='display:block;padding:13px;background:white;border-radius:10px';
+   const checkbox=document.createElement('input');checkbox.type='checkbox';finish.append(checkbox,document.createTextNode(' I finished reading the whole story.'));form.appendChild(finish);
+   const result=document.createElement('p');result.setAttribute('role','status');
+   const button=document.createElement('button');button.className='primary';button.type='submit';button.textContent='Submit and grade my reading';
+   form.onsubmit=e=>{
+     e.preventDefault();
+     if(!checkbox.checked){result.textContent='Finish the reading and check the box first.';return}
+     const selected=bank.map((_,i)=>form.querySelector('input[name="scienceQ'+i+'"]:checked'));
+     if(selected.some(v=>!v)){result.textContent='Answer all five questions before submitting.';return}
+     const answers=selected.map((v,i)=>({question:bank[i].question,answer:bank[i].options[Number(v.value)],correctAnswer:bank[i].options[bank[i].answer],correct:Number(v.value)===bank[i].answer}));
+     const correct=answers.filter(a=>a.correct).length;
+     const score=Math.round(correct/bank.length*100);
+     const record={title:x[0],score,correct,total:bank.length,readingFinished:true,at:new Date().toISOString(),answers,feedback:correct===bank.length?'Excellent work—all answers are correct.':correct+' of '+bank.length+' correct. Review the story and answer any missed questions.'};
+     result.textContent='Grade: '+score+'%. '+record.feedback+' Saved to Mom’s reading progress.';
+     saveReading(record);
+   };
+   form.append(button,result);review.appendChild(form);return;
+ }
  if(inDepthStories[x[0]]||expandedSkillReadings[x[0]]){
    review.replaceChildren();
    const h=document.createElement('h3');h.textContent='🔎 Deeper comprehension · history, evidence & interpretation';review.appendChild(h);
