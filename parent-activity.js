@@ -87,7 +87,8 @@ function buildRecords(s){
  }
  for(const r of s.readingGrades||[]){
   if(!r?.at)continue;
-  add(r.at,'📖 Reading grade',r.title||'Reading',r.score==null?'Completed':r.score+'% · '+(r.feedback||''),r.response?[['Gabriella’s explanation',r.response]]:[]);
+  const detail=Array.isArray(r.answers)&&r.answers.length?r.answers.map((a,i)=>['Question '+(i+1)+': '+(a.question||''),'Gabriella: '+(a.answer||'')+' · Correct answer: '+(a.correctAnswer||'')+' · '+(a.correct?'Correct':'Needs review')]):(r.response?[['Gabriella’s explanation',r.response]]:[]);
+  add(r.at,'📖 Reading grade',r.title||'Reading',r.score==null?'Completed':r.score+'% · '+(r.feedback||''),detail);
  }
  for(const r of s.readingLog||[]){
   if(!r?.date)continue;
@@ -171,6 +172,24 @@ function render(){
   for(const key of relevant){if(sf[key]!=null)current.append(el('p',key+': '+asText(sf[key])));}
   panel.append(current);
  }
+ const scienceStory=el('details');scienceStory.className='logrow';scienceStory.style.cssText='margin:12px 0;padding:12px;background:#fff;border:1px solid #c7d8e8;border-radius:12px';
+ scienceStory.append(el('summary','🌳 Science fair story · Forests as Living Watersheds'));
+ [
+  'A forest is more than a collection of trees. It is an interconnected watershed in which precipitation, soil, vegetation, microorganisms, and streams influence one another. When rain lands on leaves, some evaporates before it reaches the ground. Other water moves slowly into the soil through pathways created by roots and burrowing animals. Scientists call this process infiltration.',
+  'In urban and suburban developments, roofs and paved roads create impervious surfaces. These surfaces reduce infiltration and accelerate surface runoff. During a strong storm, runoff may reach a stream faster than it would in a wooded watershed, potentially increasing peak streamflow, erosion, and downstream flooding.',
+  'However, removing trees does not automatically cause every flood. Storm intensity, soil saturation, topography, drainage infrastructure, and development design all matter. Researchers compare watersheds carefully to avoid confusing correlation with causation.',
+  'Charles County faces difficult land-use choices. Builders may need space for new housing, while residents want safe roads, clean streams, and wildlife habitat. Rain gardens, permeable pavement, tree preservation, and stormwater ponds can each help, but no single solution eliminates every risk.',
+  'Consider the evidence: What information would you need to decide whether a new neighborhood is changing flood risk? Explain how you would separate the effects of tree removal from rainfall intensity.'
+ ].forEach(text=>scienceStory.append(el('p',text)));
+ const key=el('details');key.style.cssText='margin-top:10px;padding:10px;background:#f7f9ff;border-radius:10px';key.append(el('summary','Parent answer key · 5-question science reading check'));
+ [
+  '1. B — Some rain evaporates from leaves; some moves into the soil.',
+  '2. B — Roofs and paved roads reduce infiltration and speed runoff.',
+  '3. C — Rainfall, soil saturation, topography, drainage, and development design also affect flooding.',
+  '4. A — Housing needs are weighed alongside safe roads, clean streams, and wildlife habitat.',
+  '5. C — Compare watershed/streamflow evidence while accounting for rainfall and other possible causes.'
+ ].forEach(text=>key.append(el('p',text)));
+ scienceStory.append(key);panel.append(scienceStory);
  const help=el('p','Only information that the student app recorded and successfully synced can appear here. A Google Drive artwork upload, for example, is stored in Drive, not automatically in the Study Buddy cloud record.','tiny muted');
  panel.append(help);
 }
