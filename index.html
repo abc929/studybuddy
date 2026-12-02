@@ -861,7 +861,7 @@ function practiceView(panel,idx){
  panel.append(status);
 }
 function iso(d){d=d||new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
-function isSchool(d){return d.getDay()!==0&&d.getDay()!==6&&iso(d)!=='2026-12-03';}
+function isSchool(d){return d.getDay()!==0&&d.getDay()!==6;}
 function clone(obj){return JSON.parse(JSON.stringify(obj));}
 function data(){var api=window.cloudberryStateApi;var state=api&&api.exportState();var stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
 return state&&state.subjectFlow&&typeof state.subjectFlow==='object'?state.subjectFlow:stored;}
@@ -871,7 +871,7 @@ function item(subject,date){date=date||iso();var idx=currentIndex(subject,date);
 var b=bjuSteps[idx];return {idx:idx,title:'BJU Reading 5 · '+b[0]+' · p. '+b[1],story:b[0],page:b[1],genre:b[2],assigned:[''+date,b[0],b[1],b[2]]};}
 function checked(subject,date){var x=item(subject,date),marks=doneMap()[subject]||{};return marks[x.idx]===date && (date<'2026-12-02'||subject!=='math'||x.idx>=17);}
 function saveCheck(subject,date,isDone){
-if(date==='2026-12-03')return false;
+
 var api=window.cloudberryStateApi,st=api&&api.exportState(),flow=clone(data());flow.done=flow.done||{};
 flow.done[subject]=flow.done[subject]||{};
 var idx=item(subject,date).idx;
@@ -893,8 +893,8 @@ function render(){
  box.append(summary);
  if(date==='2026-12-03'){
  var concert=document.createElement('section');concert.className='notice';concert.style.cssText='padding:18px;margin:12px 0;background:#fff4df;border:1px solid #d6b477;border-radius:14px';
- concert.innerHTML='<h3>🎄 Happy Pentatonix Concert Day!</h3><p>Today is a special Cloudberry holiday. Enjoy the concert tonight! Start your morning with a little Christmas music.</p><a href="https://www.youtube.com/watch?v=WSUFzC6_fp8" target="_blank" rel="noopener noreferrer">▶ Play Carol of the Bells — Pentatonix (official video)</a>';
- box.append(concert);return;
+ concert.innerHTML='<h3>🎄 Happy Pentatonix Concert Day!</h3><p>Today is a condensed school day! Complete Language Arts and Math, then enjoy the concert tonight. Start your morning with a little Christmas music.</p><a href="https://www.youtube.com/watch?v=WSUFzC6_fp8" target="_blank" rel="noopener noreferrer">▶ Play Carol of the Bells — Pentatonix (official video)</a>';
+ box.append(concert);
  }
  if(weekend){var off=document.createElement('p');off.className='notice';off.textContent='Weekend — no new lessons. Unfinished work will still be here on the next school day.';box.append(off);return;}
  var lines=[
@@ -910,6 +910,7 @@ function render(){
  ['pe','🎬','3:15',date>='2026-12-07'&&date<='2026-12-11'?'Movie or TV time (YouTube or Tubi)':'PE and movement',null],
  ['creative','🎨','','Optional creative choice',null]
  ];
+ if(date==='2026-12-03')lines=lines.filter(function(line){return ['prayer','breakfast','meds','tg','lunch','math'].includes(line[0]);});
  var completed=0,routine={};try{routine=JSON.parse(localStorage.getItem('cloudberry-routine-'+date)||'{}')}catch(e){}
  var list=document.createElement('div');list.style.cssText='display:grid;gap:9px';
  lines.forEach(function(line){
