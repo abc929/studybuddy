@@ -744,6 +744,7 @@ var mathSteps = [
  ['4A Ch 5, Lesson 6','Chapter 5 · Lesson 6','Topic and video pending chapter-title photos'],
  ['4A Ch 5, Lesson 7 · Practice','Chapter 5 Lesson 7 + practice','Practice assessment; 70% or higher required to proceed']
 ];
+mathSteps.push(['4A Ch 4, Lesson 1','Mental Math for Multiplication','Use number bonds and place value'],['4A Ch 4, Lesson 2','Multiplying by a 1-Digit Number — Part 1','Estimate and regroup'],['4A Ch 4, Lesson 3','Multiplying by a 1-Digit Number — Part 2','Consecutive regrouping'],['4A Ch 4, Lesson 4','Practice A','Mixed practice']);
 /* Short, directly linked topic lessons. One or two videos per unlocked Math lesson. */
 var mathVideos = [
  [['Math Antics • Least Common Multiple (basic method)','https://www.youtube.com/watch?v=Nu6AC6X3_E4']],
@@ -784,6 +785,7 @@ var bjuSteps = [
  ['Let’s Roll!: Ordinary People, Extraordinary Courage',478,'Biography'],
  ['Moon over Tennessee',446,'Free verse narrative']
 ];
+bjuSteps.push(['Holy Celebrations in Israel',248,'Informational text'],['Invitation to Praise',260,'Responsive reading']);
 var tgSteps = Array.from({length:17},function(_,i){return ['Grade 5, Lesson '+(13+i),'Writing: Option 1','https://courses.goodandbeautiful.com/'];});
 var qs = {
   0:[['LCM of 2 and 3?',6,'List the multiples of 2 and 3.'],['LCM of 3 and 4?',12,'Count by 3 and by 4 until they meet.'],['LCM of 4 and 6?',12,'List multiples for each.'],['LCM of 5 and 8?',40,'Skip count by 5 and by 8.'],['LCM of 6 and 9?',18,'Find their first shared multiple.']],
@@ -863,14 +865,15 @@ function clone(obj){return JSON.parse(JSON.stringify(obj));}
 function data(){var api=window.cloudberryStateApi;var state=api&&api.exportState();var stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
 return state&&state.subjectFlow&&typeof state.subjectFlow==='object'?state.subjectFlow:stored;}
 function doneMap(){var d=data();return d.done||{math:{},tg:{},bju:{}};}
-function currentIndex(subject,date){var marks=doneMap()[subject]||{};if(subject==='bju'&&date==='2026-12-01')return 11;if(subject==='math'&&date==='2026-11-24')return 1;if(date==='2026-11-25'){if(subject==='math'||subject==='tg')return 25;if(subject==='bju')return 11;}var i=0;while(i<17&&marks[i]&&marks[i]<date&&(!isPractice(i)||practicePassed(i)))i++;return Math.min(i,16);}
+function currentIndex(subject,date){if(date>='2026-12-02'){var marks=doneMap()[subject]||{},i=subject==='math'?17:subject==='tg'?8:17,limit=subject==='math'?mathSteps.length-1:subject==='tg'?16:bjuSteps.length-1;while(i<limit&&marks[i]&&marks[i]>='2026-12-02'&&(subject==='math'?marks[i]<=date:marks[i]<date))i++;return i;}var marks=doneMap()[subject]||{};var i=0;while(i<17&&marks[i]&&marks[i]<date)i++;return Math.min(i,16);}
 function item(subject,date){date=date||iso();var idx=currentIndex(subject,date);if(date==='2026-11-25'&&subject==='math')return {idx:idx,title:'Singapore Dimensions Math 4A · Chapter 3 Review — Multiples and Factors',topic:'Multiples and factors',notes:'Complete the Chapter 3 Check.'};if(date==='2026-11-25'&&subject==='tg')return {idx:idx,title:'The Good and the Beautiful Grade 5 · Unit 1 Review',url:'https://courses.goodandbeautiful.com/'};if(subject==='math')return {idx:idx,title:'Singapore Dimensions Math 4A · '+mathSteps[idx][0]+': '+mathSteps[idx][1],topic:mathSteps[idx][1],notes:mathSteps[idx][2]};if(subject==='tg')return {idx:idx,title:'The Good and the Beautiful Grade 5 · Lesson '+(13+idx)+' · Writing Option 1',url:'https://courses.goodandbeautiful.com/'};
 var b=bjuSteps[idx];return {idx:idx,title:'BJU Reading 5 · '+b[0]+' · p. '+b[1],story:b[0],page:b[1],genre:b[2],assigned:[''+date,b[0],b[1],b[2]]};}
-function checked(subject,date){var x=item(subject,date),marks=doneMap()[subject]||{};return marks[x.idx]===date;}
+function checked(subject,date){var x=item(subject,date),marks=doneMap()[subject]||{};return marks[x.idx]===date && (date<'2026-12-02'||subject!=='math'||x.idx>=17);}
 function saveCheck(subject,date,isDone){
 var api=window.cloudberryStateApi,st=api&&api.exportState(),flow=clone(data());flow.done=flow.done||{};
 flow.done[subject]=flow.done[subject]||{};
 var idx=item(subject,date).idx;
+if(isDone&&subject==='math'&&idx>=17&&!(data().mastered||{})[idx])return false;
 if(isDone&&subject==='math'&&isPractice(idx)&&!practicePassed(idx))return false;
 if(isDone)flow.done[subject][idx]=date;else if(flow.done[subject][idx]===date)delete flow.done[subject][idx];
 localStorage.setItem(KEY,JSON.stringify(flow));
@@ -897,7 +900,7 @@ function render(){
  ['lunch','🥗','1:15','Lunch and break',null],
  ['math','➗','2:00',item('math',date).title,'#math'],
  ...(assignedReading(date,'social')?[['enrichment','🌎','2:45','Social Studies reading · '+assignedReading(date,'social'),'#social-tab']]:[1,3,5].includes(now.getDay())?[['enrichment','🌎','2:45','Miacademy social studies','#social-tab']]:[]),
- ['pe','🏃','3:15','PE and movement',null],
+ ['pe','🎬','3:15',date>='2026-12-07'&&date<='2026-12-11'?'Movie or TV time (YouTube or Tubi)':'PE and movement',null],
  ['creative','🎨','','Optional creative choice',null]
  ];
  var completed=0,routine={};try{routine=JSON.parse(localStorage.getItem('cloudberry-routine-'+date)||'{}')}catch(e){}
@@ -939,6 +942,14 @@ function persistMathRecord(idx,attempts,event){
  api.importState(st);
  window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(api.exportState()))}));
 }
+function renderNewMath(panel,idx){
+ var banks={17:[[32,4],[320,4],[3200,4],[32000,4],[28,3],[280,3],[2800,3],[28000,3],[2700,4],[62000,8],[99,8],[199,7],[399,6],[42,4],[38,2],[120,4],[270,3],[260,6],[2500,5],[1900,9],[16000,3],[99,9],[199,5],[750,3],[99,6]],18:[[8712,4],[5102,6],[3290,3],[4316,2],[1803,4],[1563,3],[1603,6],[9332,3],[8007,9],[6114,7],[4512,4],[8310,8],[1550,6],[6242,4]],19:[[5468,7],[4958,2],[6269,4],[7635,5],[9057,8],[1285,6],[7219,9],[9999,9],[16879,7],[3489,3]],20:[[320,4],[2500,4],[6200,5],[1200,7],[34000,6],[59,4],[99,5],[299,3],[375,4],[1072,6],[289,6],[4309,7],[5876,5],[5845,9],[16479,2],[34145,3]]};
+ var bank=banks[idx]||[],key='cloudberry-dec2-math-'+idx,rec={};try{rec=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){};var pos=rec.pos||0,round=bank.slice(pos,pos+3),exampleCount=0,method=0;
+ var guide=document.createElement('div');guide.className='quizbox';panel.append(guide);
+ var button=document.createElement('button');button.className='soft';button.textContent='Guided example';panel.append(button);
+ var methods=document.createElement('select');['Break apart by place value','Use place value and zeros','Vertical multiplication with regrouping','Round and adjust'].forEach((x,i)=>{var o=document.createElement('option');o.value=i;o.textContent=x;methods.append(o)});panel.append(methods);
+ function show(){var a=idx===17?[2400,3600,198,4500,299][exampleCount%5]:[2436,3758,6127,4089,7385][exampleCount%5],b=3+exampleCount%6;exampleCount++;var m=Number(methods.value),steps=[];if(m===3){var near=Math.ceil(a/100)*100;steps=['Round up to '+near,near+' × '+b+' = '+near*b,'Subtract '+(near-a)+' × '+b+' = '+(near-a)*b,'Result: '+a*b]}else if(m===1&&a%10===0){var z=10;while(a%(z*10)===0)z*=10;steps=[a+' = '+a/z+' groups of '+z,a/z+' × '+b+' = '+a/z*b,'Multiply by '+z+' = '+a*b]}else if(m===2){var carry=0;[...String(a)].reverse().forEach((d,i)=>{var n=Number(d)*b+carry;steps.push('Column '+(i+1)+': '+d+' × '+b+' + '+carry+' = '+n+'. Write '+n%10+', regroup '+Math.floor(n/10)+'.');carry=Math.floor(n/10)});steps.push('Result: '+a*b)}else{var parts=[...String(a)].map((d,i)=>Number(d)*10**(String(a).length-i-1)).filter(Boolean);steps=['Break apart: '+parts.join(' + '),...parts.map(x=>x+' × '+b+' = '+x*b),'Add: '+a*b]};guide.replaceChildren();var h=document.createElement('h3');h.textContent=a+' × '+b;guide.append(h);var k=0,next=document.createElement('button');next.className='soft';next.textContent='Show next step';next.onclick=()=>{var p=document.createElement('p');p.textContent=steps[k++];guide.insertBefore(p,next);if(k===steps.length)next.remove()};guide.append(next)}button.onclick=show;methods.onchange=show;
+ var status=document.createElement('p');status.textContent='Independent practice • '+pos+' of '+bank.length+' completed';panel.append(status);var fields=[];round.forEach(([a,b],i)=>{var label=document.createElement('label');label.textContent=a.toLocaleString()+' × '+b+' = ';var inp=document.createElement('input');inp.className='textinput';inp.inputMode='numeric';label.append(inp);panel.append(label);fields.push(inp)});var scratch=document.createElement('textarea');scratch.placeholder='Scratch work';panel.append(scratch);var submit=document.createElement('button');submit.className='soft';submit.textContent='Grade my answers';panel.append(submit);submit.onclick=()=>{if(fields.some(x=>!x.value.trim()))return;var good=0;round.forEach(([a,b],i)=>{var v=fields[i].value,ok=Number(v.replace(/,/g,''))===a*b;if(ok)good++;persistMathRecord(idx,{}, {at:new Date().toISOString(),date:iso(),question:a+' × '+b,studentAnswer:v,correctAnswer:String(a*b),correct:ok})});status.textContent=good+'/'+round.length+' correct.';if(good===round.length){rec.pos=pos+round.length;localStorage.setItem(key,JSON.stringify(rec));if(rec.pos>=bank.length){var flow=clone(data());flow.mastered=flow.mastered||{};flow.mastered[idx]=true;localStorage.setItem(KEY,JSON.stringify(flow));var api=window.cloudberryStateApi;if(api){var st=api.exportState();st.subjectFlow=flow;api.importState(st)}saveCheck('math',iso(),true);window.dispatchEvent(new CustomEvent('cloudberry:remote-update'));}else renderMath()}else{methods.selectedIndex=(methods.selectedIndex+1)%4;show();status.textContent+=' Try a different method, then retry.'}};}
 function renderMath(){
 var math=document.getElementById('math');if(!math)return;
 ['mathAnticsFeatured','chapter2Estimation','dailyMath','commonMultiplesLesson'].forEach(function(id){var old=document.getElementById(id);if(old)old.remove();});
@@ -952,6 +963,7 @@ attempts={...attempts,...(window.cloudberryStateApi?.exportState()?.mathPractice
 panel.replaceChildren();
 var h=document.createElement('h2');h.textContent='🔢 '+i.title;panel.append(h);
 if(d==='2026-11-25'){var review=document.createElement('p');review.textContent=i.notes+' Check Math finished in Today when complete.';panel.append(review);return;}
+if(idx>=17){renderNewMath(panel,idx);return;}
 var p=document.createElement('p');p.textContent='Follow the Singapore textbook examples. '+i.notes+'. Work through FIVE independent questions below. Checking your Math lesson in Today is the only way to unlock the next lesson.';panel.append(p);
 // Video of the lesson stays with the current topic if she needs another day.
 var lessonVideos=mathVideos[idx]||mathVideos[mathVideos.length-1];
@@ -1092,7 +1104,7 @@ const readingDays={
 };
 const dayPlan=readingDays[iso];
 const assigned=(iso>='2026-10-22'&&window.CloudberryFlow)?window.CloudberryFlow.itemForDate('bju',iso):(dayPlan?[iso,dayPlan[0],dayPlan[1],dayPlan[3]]:stories.find(x=>x[0]===iso));
-const readingEnd=assigned?.[1]==='Thanks a Million'?247:(dayPlan?dayPlan[2]:null);
+const readingEnd=assigned?.[1]==='Holy Celebrations in Israel'?259:assigned?.[1]==='Thanks a Million'?247:(dayPlan?dayPlan[2]:null);
 const lastPart=!dayPlan || !['2026-10-15'].includes(iso);
 
 const genreGuides={
@@ -1147,6 +1159,8 @@ if(!assigned){
  }else{const p=document.createElement('p');p.textContent='Before-reading guidance and vocabulary for this selection are not yet available.';story.appendChild(p)}
 }
 function addBjuMultipleChoice(container,title,questions){
+ if(title==='Holy Celebrations in Israel'){container.querySelector('h3').textContent='Supplemental comprehension questions (not verified textbook questions)';container.querySelector('ol')?.remove();addWrittenAnswers(container,title,questions);return;}
+
  if(title==='Thanks a Million'){container.querySelector('ol')?.remove();addWrittenAnswers(container,title,questions);return;}
  const banks={
  'The Beginning of the Armadillos':[
@@ -1263,6 +1277,7 @@ if(api){const state=api.exportState();state.bjuAnswers=state.bjuAnswers||{};stat
 const notice=document.createElement('div');notice.className='notice';notice.setAttribute('role','status');notice.innerHTML='<strong>✅ Submitted!</strong><p>Your answers have been submitted. Mom can review them in Mom’s View.</p>';container.replaceChildren(notice)}catch(e){result.textContent='Could not save answers. Please check browser storage.'}});
  container.appendChild(form);
 }
+if(iso>='2026-12-02'&&assigned?.[1]!=='Thanks a Million'){const extra=document.createElement('section');extra.className='quizbox';extra.innerHTML='<h3>Outstanding reading: Thanks a Million / Giving Thanks</h3><p>Previously assigned poetry questions. Confirm title against your book.</p>';story.append(extra);addWrittenAnswers(extra,'Thanks a Million',support['Thanks a Million'].questions);}
 // Reading guidance intentionally lives only in the BJU Reading tab.
 })();
 </script><script src="study-tabs.js?v=20261022-clean2"></script><script>
