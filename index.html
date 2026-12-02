@@ -861,7 +861,7 @@ function practiceView(panel,idx){
  panel.append(status);
 }
 function iso(d){d=d||new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
-function isSchool(d){return d.getDay()!==0&&d.getDay()!==6;}
+function isSchool(d){return d.getDay()!==0&&d.getDay()!==6&&iso(d)!=='2026-12-03';}
 function clone(obj){return JSON.parse(JSON.stringify(obj));}
 function data(){var api=window.cloudberryStateApi;var state=api&&api.exportState();var stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
 return state&&state.subjectFlow&&typeof state.subjectFlow==='object'?state.subjectFlow:stored;}
@@ -871,6 +871,7 @@ function item(subject,date){date=date||iso();var idx=currentIndex(subject,date);
 var b=bjuSteps[idx];return {idx:idx,title:'BJU Reading 5 · '+b[0]+' · p. '+b[1],story:b[0],page:b[1],genre:b[2],assigned:[''+date,b[0],b[1],b[2]]};}
 function checked(subject,date){var x=item(subject,date),marks=doneMap()[subject]||{};return marks[x.idx]===date && (date<'2026-12-02'||subject!=='math'||x.idx>=17);}
 function saveCheck(subject,date,isDone){
+if(date==='2026-12-03')return false;
 var api=window.cloudberryStateApi,st=api&&api.exportState(),flow=clone(data());flow.done=flow.done||{};
 flow.done[subject]=flow.done[subject]||{};
 var idx=item(subject,date).idx;
