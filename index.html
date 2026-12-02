@@ -1179,9 +1179,9 @@ if(!assigned){
  }else{const p=document.createElement('p');p.textContent='Before-reading guidance and vocabulary for this selection are not yet available.';story.appendChild(p)}
 }
 function addBjuMultipleChoice(container,title,questions){
- if(title==='Holy Celebrations in Israel'){container.querySelector('h3').textContent='Supplemental comprehension questions (not verified textbook questions)';container.querySelector('ol')?.remove();addWrittenAnswers(container,title,questions);return;}
-
  if(title==='Thanks a Million'){container.querySelector('ol')?.remove();addWrittenAnswers(container,title,questions);return;}
+ if(title!=='The Beginning of the Armadillos'){container.remove();return;}
+ container.querySelector('h3').textContent='Supplemental story comprehension';
  const banks={
  'The Beginning of the Armadillos':[
  ['Which explanation best describes why the young animals escape danger?',['They rely on strength alone.','They combine different skills and confuse their pursuer.','Their mother defeats the predator for them.','They hide until the predator leaves.'],1,'Their different abilities and the confusion they create are central to the outcome.'],
@@ -1191,7 +1191,7 @@ function addBjuMultipleChoice(container,title,questions){
  ['Which theme is best supported by the animals’ actions?',['Following every rule is always safest.','Cooperation and adaptability can overcome a stronger opponent.','Strength matters more than thinking.','A problem disappears when ignored.'],1,'Their teamwork and flexibility help them survive a dangerous situation.']
  ]};
  const bank=banks[title];
- if(!bank){const p=document.createElement('p');p.textContent='Multiple-choice questions for this selection are being prepared. Written responses remain available for this story.';container.appendChild(p);addWrittenAnswers(container,title,questions);return;}
+ if(!bank){container.remove();return;}
  const old=container.querySelector('ol');if(old)old.remove();
  const key='cloudberry:bju:mc:'+title;let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){}
  const form=document.createElement('div');form.setAttribute('aria-label','BJU multiple choice reading quiz');
