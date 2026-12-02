@@ -766,6 +766,7 @@ var mathVideos = [
  []
 
 ];
+mathVideos[17]=mathVideos[4];mathVideos[18]=mathVideos[5];mathVideos[19]=mathVideos[5];mathVideos[20]=mathVideos[5];
 var bjuSteps = [
  ['The Beginning of the Armadillos',90,'Fantasy'],
  ['Nanabozho Makes the Earth',102,'Myth'],
@@ -945,9 +946,8 @@ function persistMathRecord(idx,attempts,event){
 function renderNewMath(panel,idx){
  var banks={17:[[32,4],[320,4],[3200,4],[32000,4],[28,3],[280,3],[2800,3],[28000,3],[2700,4],[62000,8],[99,8],[199,7],[399,6],[42,4],[38,2],[120,4],[270,3],[260,6],[2500,5],[1900,9],[16000,3],[99,9],[199,5],[750,3],[99,6]],18:[[8712,4],[5102,6],[3290,3],[4316,2],[1803,4],[1563,3],[1603,6],[9332,3],[8007,9],[6114,7],[4512,4],[8310,8],[1550,6],[6242,4]],19:[[5468,7],[4958,2],[6269,4],[7635,5],[9057,8],[1285,6],[7219,9],[9999,9],[16879,7],[3489,3]],20:[[320,4],[2500,4],[6200,5],[1200,7],[34000,6],[59,4],[99,5],[299,3],[375,4],[1072,6],[289,6],[4309,7],[5876,5],[5845,9],[16479,2],[34145,3]]};
  var bank=banks[idx]||[],key='cloudberry-dec2-math-'+idx,rec={};try{rec=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){};var pos=rec.pos||0,round=bank.slice(pos,pos+3),exampleCount=0,method=0;
- var guide=document.createElement('div');guide.className='quizbox';panel.append(guide);
- var button=document.createElement('button');button.className='soft';button.textContent='Guided example';panel.append(button);
- var methods=document.createElement('select');['Break apart by place value','Use place value and zeros','Vertical multiplication with regrouping','Round and adjust'].forEach((x,i)=>{var o=document.createElement('option');o.value=i;o.textContent=x;methods.append(o)});panel.append(methods);
+ var guide=document.createElement('div');guide.className='quizbox';var button=document.createElement('button');button.className='soft';button.textContent='Guided example';panel.append(button);
+ var methods=document.createElement('select');['Break apart by place value','Use place value and zeros','Vertical multiplication with regrouping','Round and adjust'].forEach((x,i)=>{var o=document.createElement('option');o.value=i;o.textContent=x;methods.append(o)});panel.append(methods);panel.append(guide);
  function show(){var a=idx===17?[2400,3600,198,4500,299][exampleCount%5]:[2436,3758,6127,4089,7385][exampleCount%5],b=3+exampleCount%6;exampleCount++;var m=Number(methods.value),steps=[];if(m===3){var near=Math.ceil(a/100)*100;steps=['Round up to '+near,near+' × '+b+' = '+near*b,'Subtract '+(near-a)+' × '+b+' = '+(near-a)*b,'Result: '+a*b]}else if(m===1&&a%10===0){var z=10;while(a%(z*10)===0)z*=10;steps=[a+' = '+a/z+' groups of '+z,a/z+' × '+b+' = '+a/z*b,'Multiply by '+z+' = '+a*b]}else if(m===2){var carry=0;[...String(a)].reverse().forEach((d,i)=>{var n=Number(d)*b+carry;steps.push('Column '+(i+1)+': '+d+' × '+b+' + '+carry+' = '+n+'. Write '+n%10+', regroup '+Math.floor(n/10)+'.');carry=Math.floor(n/10)});steps.push('Result: '+a*b)}else{var parts=[...String(a)].map((d,i)=>Number(d)*10**(String(a).length-i-1)).filter(Boolean);steps=['Break apart: '+parts.join(' + '),...parts.map(x=>x+' × '+b+' = '+x*b),'Add: '+a*b]};guide.replaceChildren();var h=document.createElement('h3');h.textContent=a+' × '+b;guide.append(h);var k=0,next=document.createElement('button');next.className='soft';next.textContent='Show next step';next.onclick=()=>{var p=document.createElement('p');p.textContent=steps[k++];guide.insertBefore(p,next);if(k===steps.length)next.remove()};guide.append(next)}button.onclick=show;methods.onchange=show;
  var status=document.createElement('p');status.textContent='Independent practice • '+pos+' of '+bank.length+' completed';panel.append(status);var fields=[];round.forEach(([a,b],i)=>{var label=document.createElement('label');label.textContent=a.toLocaleString()+' × '+b+' = ';var inp=document.createElement('input');inp.className='textinput';inp.inputMode='numeric';label.append(inp);panel.append(label);fields.push(inp)});var scratch=document.createElement('textarea');scratch.placeholder='Scratch work';panel.append(scratch);var submit=document.createElement('button');submit.className='soft';submit.textContent='Grade my answers';panel.append(submit);submit.onclick=()=>{if(fields.some(x=>!x.value.trim()))return;var good=0;round.forEach(([a,b],i)=>{var v=fields[i].value,ok=Number(v.replace(/,/g,''))===a*b;if(ok)good++;persistMathRecord(idx,{}, {at:new Date().toISOString(),date:iso(),question:a+' × '+b,studentAnswer:v,correctAnswer:String(a*b),correct:ok})});status.textContent=good+'/'+round.length+' correct.';if(good===round.length){rec.pos=pos+round.length;localStorage.setItem(key,JSON.stringify(rec));if(rec.pos>=bank.length){var flow=clone(data());flow.mastered=flow.mastered||{};flow.mastered[idx]=true;localStorage.setItem(KEY,JSON.stringify(flow));var api=window.cloudberryStateApi;if(api){var st=api.exportState();st.subjectFlow=flow;api.importState(st)}saveCheck('math',iso(),true);window.dispatchEvent(new CustomEvent('cloudberry:remote-update'));}else renderMath()}else{methods.selectedIndex=(methods.selectedIndex+1)%4;show();status.textContent+=' Try a different method, then retry.'}};}
 function renderMath(){
@@ -963,7 +963,27 @@ attempts={...attempts,...(window.cloudberryStateApi?.exportState()?.mathPractice
 panel.replaceChildren();
 var h=document.createElement('h2');h.textContent='🔢 '+i.title;panel.append(h);
 if(d==='2026-11-25'){var review=document.createElement('p');review.textContent=i.notes+' Check Math finished in Today when complete.';panel.append(review);return;}
-if(idx>=17){renderNewMath(panel,idx);return;}
+if(idx>=17){var directions=document.createElement('div');directions.className='quizbox';directions.innerHTML='<h3>Your math directions</h3><ol><li>Watch the Math Antics video(s) below.</li><li>Return here and check that you watched them.</li><li>Choose a method and press <strong>Guided example</strong>. Press Show next step until you finish the example. Do another guided example if needed.</li><li>Try up to three problems on your own using the scratch space. Press Grade my answers.</li><li>If you need help, try another guided example or a different method. Keep going when you understand.</li></ol>';panel.append(directions);var lessonVideos=mathVideos[idx]||[];
+var lessonBox=document.createElement('section');lessonBox.className='quizbox';lessonBox.style.cssText='margin:16px 0;background:#f2f4ff;border:1px solid #d9daf8';
+var videoHeading=document.createElement('h3');videoHeading.textContent='🎬 Watch before practicing • '+i.topic;lessonBox.append(videoHeading);
+var guidance=document.createElement('p');guidance.className='tiny muted';guidance.textContent='Start with the first video. When two videos are listed, watch both for this combined lesson. These are supplemental skill videos, not official Singapore textbook videos.';lessonBox.append(guidance);
+if(!lessonVideos.length){var pendingVideo=document.createElement('p');pendingVideo.className='notice';pendingVideo.textContent='A matching video has not been added for this lesson yet.';lessonBox.append(pendingVideo);}
+lessonVideos.forEach(function(v,n){var link=document.createElement('a');link.className='soft';link.style.cssText='display:block;margin:8px 0;padding:11px 14px;text-decoration:none';link.href=v[1];link.target='_blank';link.rel='noopener noreferrer';link.textContent='▶ Video '+(n+1)+': '+v[0]+' ↗';lessonBox.append(link);});
+var videoLabel=document.createElement('label');videoLabel.style.cssText='display:flex;align-items:center;gap:9px;margin:12px 0 0';
+var watched=document.createElement('input');watched.type='checkbox';watched.style.cssText='width:20px;height:20px;accent-color:#56856e';
+var watchedKey='cloudberry-math-videos-watched-'+idx;
+watched.checked=localStorage.getItem(watchedKey)==='yes';
+watched.onchange=function(){
+ localStorage.setItem(watchedKey,watched.checked?'yes':'no');
+ const api=window.cloudberryStateApi;
+ if(api){var st=api.exportState();st.mathVideosWatched=st.mathVideosWatched||{};
+ if(watched.checked)st.mathVideosWatched[idx]={at:new Date().toISOString(),lesson:i.title};
+ else delete st.mathVideosWatched[idx];
+ api.importState(st);window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(api.exportState()))}));}
+};
+videoLabel.append(watched,document.createTextNode('I watched the video(s).'));
+lessonBox.append(videoLabel);
+panel.append(lessonBox);renderNewMath(panel,idx);return;}
 var p=document.createElement('p');p.textContent='Follow the Singapore textbook examples. '+i.notes+'. Work through FIVE independent questions below. Checking your Math lesson in Today is the only way to unlock the next lesson.';panel.append(p);
 // Video of the lesson stays with the current topic if she needs another day.
 var lessonVideos=mathVideos[idx]||mathVideos[mathVideos.length-1];
