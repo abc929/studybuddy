@@ -863,7 +863,7 @@ function clone(obj){return JSON.parse(JSON.stringify(obj));}
 function data(){var api=window.cloudberryStateApi;var state=api&&api.exportState();var stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
 return state&&state.subjectFlow&&typeof state.subjectFlow==='object'?state.subjectFlow:stored;}
 function doneMap(){var d=data();return d.done||{math:{},tg:{},bju:{}};}
-function currentIndex(subject,date){var marks=doneMap()[subject]||{};if(subject==='math'&&date==='2026-11-24')return 1;if(date==='2026-11-25'){if(subject==='math'||subject==='tg')return 25;if(subject==='bju')return 11;}var i=0;while(i<17&&marks[i]&&marks[i]<date&&(!isPractice(i)||practicePassed(i)))i++;return Math.min(i,16);}
+function currentIndex(subject,date){var marks=doneMap()[subject]||{};if(subject==='bju'&&date==='2026-12-01')return 11;if(subject==='math'&&date==='2026-11-24')return 1;if(date==='2026-11-25'){if(subject==='math'||subject==='tg')return 25;if(subject==='bju')return 11;}var i=0;while(i<17&&marks[i]&&marks[i]<date&&(!isPractice(i)||practicePassed(i)))i++;return Math.min(i,16);}
 function item(subject,date){date=date||iso();var idx=currentIndex(subject,date);if(date==='2026-11-25'&&subject==='math')return {idx:idx,title:'Singapore Dimensions Math 4A · Chapter 3 Review — Multiples and Factors',topic:'Multiples and factors',notes:'Complete the Chapter 3 Check.'};if(date==='2026-11-25'&&subject==='tg')return {idx:idx,title:'The Good and the Beautiful Grade 5 · Unit 1 Review',url:'https://courses.goodandbeautiful.com/'};if(subject==='math')return {idx:idx,title:'Singapore Dimensions Math 4A · '+mathSteps[idx][0]+': '+mathSteps[idx][1],topic:mathSteps[idx][1],notes:mathSteps[idx][2]};if(subject==='tg')return {idx:idx,title:'The Good and the Beautiful Grade 5 · Lesson '+(13+idx)+' · Writing Option 1',url:'https://courses.goodandbeautiful.com/'};
 var b=bjuSteps[idx];return {idx:idx,title:'BJU Reading 5 · '+b[0]+' · p. '+b[1],story:b[0],page:b[1],genre:b[2],assigned:[''+date,b[0],b[1],b[2]]};}
 function checked(subject,date){var x=item(subject,date),marks=doneMap()[subject]||{};return marks[x.idx]===date;}
@@ -1064,7 +1064,7 @@ const stories=[
 ['2026-11-11','By the Dawn’s Early Light',230,'Narrative nonfiction'],
 ['2026-11-12','Let’s Roll!: Ordinary People, Extraordinary Courage',478,'Biography'],
 ['2026-11-13','Moon over Tennessee',446,'Free verse narrative'],
-['2026-12-01','Silver Packages: An Appalachian Christmas Story',262,'Realistic fiction'],
+['2026-12-01','Thanks a Million',244,'Poetry'],
 ['2026-12-02','Vasko’s Christmas Rescue',270,'Realistic fiction'],
 ['2026-12-03','Christmas Bells',278,'Poetry'],
 ['2026-12-04','Holy Celebrations in Israel',248,'Informational text'],
@@ -1073,6 +1073,7 @@ const stories=[
 
 
 const support={
+'Thanks a Million':{words:[],focus:'Poetry · figurative language and gratitude',definition:'Poetry uses carefully chosen words, sounds and images to express ideas and feelings.',concept:'Read A Round of Thanks, Reward, Even the Trees, and Mystery. Use the poems to support your answers.',questions:['Which poem uses a riddle? Explain the clues and what they suggest.','Find a metaphor in the selection. What two things are being compared, and what does the comparison mean?','Find an example of personification. What human quality or action is given to something nonhuman?','Find examples of onomatopoeia and alliteration in the poems. Explain how the sounds contribute to the poetry.','What theme do the four poems share? Support your answer with details from at least two poems.']},
 'The Elephant · The Vulture · The Scorpion':{words:[],focus:'Poetry · tone, mood, and vivid language',definition:'Poetry expresses ideas and feelings, often in a few lines. Poems use word sounds, rhythm, and imagery to help readers picture what they describe.',concept:'Tone is how the author feels about the subject. Mood is how the writing makes the reader feel.',questions:['What tone does each poem have? What words helped you decide?','How does each poem make you feel?','What vivid descriptions or sounds do you notice?']},
 'Monkey and Crocodiles':{words:[],focus:'Reader’s theater · trickster folktale',definition:'Reader’s theater is a story performed by reading a script aloud, using the voice to show the characters and action, usually with few or no costumes or props.',concept:'A trickster tale is a folktale in which a character outsmarts another, often using wit. Such stories may teach lessons about what a culture values.',questions:['Who is the trickster in the story?','How does the trickster solve the problem?','What lesson or value does the story suggest?']},
 'Chinchilla!':{words:['chaos','frantic','gushed','pursuit','typical'],focus:'Realistic fiction · point of view',definition:'Realistic fiction is a made-up story that could happen in real life.',concept:'Point of view tells who narrates a story. First person uses I, me, my, and we; third person uses he, she, and they.',questions:['From whose point of view is the story told?','What traits does Violet show? Give an example from the story.','What makes the story funny?','How do the bride and groom react to the interruption?','What is the theme of the story?']},
@@ -1091,7 +1092,7 @@ const readingDays={
 };
 const dayPlan=readingDays[iso];
 const assigned=(iso>='2026-10-22'&&window.CloudberryFlow)?window.CloudberryFlow.itemForDate('bju',iso):(dayPlan?[iso,dayPlan[0],dayPlan[1],dayPlan[3]]:stories.find(x=>x[0]===iso));
-const readingEnd=dayPlan?dayPlan[2]:null;
+const readingEnd=assigned?.[1]==='Thanks a Million'?247:(dayPlan?dayPlan[2]:null);
 const lastPart=!dayPlan || !['2026-10-15'].includes(iso);
 
 const genreGuides={
@@ -1146,6 +1147,7 @@ if(!assigned){
  }else{const p=document.createElement('p');p.textContent='Before-reading guidance and vocabulary for this selection are not yet available.';story.appendChild(p)}
 }
 function addBjuMultipleChoice(container,title,questions){
+ if(title==='Thanks a Million'){container.querySelector('ol')?.remove();addWrittenAnswers(container,title,questions);return;}
  const banks={
  'The Beginning of the Armadillos':[
  ['Which explanation best describes why the young animals escape danger?',['They rely on strength alone.','They combine different skills and confuse their pursuer.','Their mother defeats the predator for them.','They hide until the predator leaves.'],1,'Their different abilities and the confusion they create are central to the outcome.'],
@@ -1223,7 +1225,7 @@ function addWrittenAnswers(container,title,questions){
     if(v.includes('  '))issues.push('Remove the extra spaces between words.');
     if(lower.includes('scared,and'))issues.push('Add a space after the comma in "scared, and".');
     if(lower.includes('bereavement'))issues.push('Check the word "bereavement." Did you mean "bravery"?');
-    if(q.includes('theme')){
+    if(title==='Thanks a Million'){if(words.length<5)issues.push('Use a detail from the poem to support your answer.');}else if(q.includes('theme')){
       if(['wedding','realistic fiction','denver','colorado'].some(t=>lower.includes(t))){praise.push('You remembered important details about the story.');issues.push('You described the topic, genre, or setting. A theme is a life lesson or message. What does the runaway chinchilla teach us about courage, responsibility, or staying calm? Use an event to support your idea.');}
       else if(words.length<8)issues.push('Name a life lesson and explain which story event supports it.');
     }else if(q.includes('traits')){
@@ -1256,7 +1258,7 @@ function addWrittenAnswers(container,title,questions){
  });
  const submit=document.createElement('button');submit.type='submit';submit.className='soft';submit.textContent='📨 Submit my answers';
  const result=document.createElement('p');result.setAttribute('aria-live','polite');form.append(submit,result);
- form.addEventListener('submit',e=>{e.preventDefault();messages.forEach(m=>m.evaluate());clearTimeout(draftTimer);try{localStorage.setItem(key+':submitted',new Date().toISOString());localStorage.setItem(key,JSON.stringify(saved));const api=window.cloudberryStateApi;
+ form.addEventListener('submit',e=>{e.preventDefault();if(title==='Thanks a Million'&&questions.some((_,i)=>!String(saved[i]||'').trim())){result.textContent='Please answer all five questions before submitting.';return;}messages.forEach(m=>m.evaluate());clearTimeout(draftTimer);try{localStorage.setItem(key+':submitted',new Date().toISOString());localStorage.setItem(key,JSON.stringify(saved));const api=window.cloudberryStateApi;
 if(api){const state=api.exportState();state.bjuAnswers=state.bjuAnswers||{};state.bjuAnswers[title]={submittedAt:new Date().toISOString(),questions:[...questions],answers:questions.map((_,i)=>String(saved[i]||'').trim())};api.importState(state);window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(state))}));}
 const notice=document.createElement('div');notice.className='notice';notice.setAttribute('role','status');notice.innerHTML='<strong>✅ Submitted!</strong><p>Your answers have been submitted. Mom can review them in Mom’s View.</p>';container.replaceChildren(notice)}catch(e){result.textContent='Could not save answers. Please check browser storage.'}});
  container.appendChild(form);
