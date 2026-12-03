@@ -89,9 +89,11 @@ function render(){
  const days=Array.from({length:5},(_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return dayOf(d);});
  const nav=el('div',undefined,'pd-actions');for(const [label,delta] of [['← Previous week',-1],['Next week →',1]]){const b=el('button',label,'soft');b.type='button';b.onclick=()=>{weekOffset+=delta;render()};nav.append(b)}week.append(el('p',prettyDay(days[0])+' – '+prettyDay(days[4]),'pd-muted'),nav);
  const flow=state.subjectFlow||{}, daily=flow.dailyMathSets||{}, routine=state.dailyPlanRoutine||{};
- const done=(sub,d)=>Object.values(flow.done?.[sub]||{}).includes(d);
+ const inferredMath=window.CloudberryFlow?.mathEvidence?.(state)||{};
+ const mathDone={...inferredMath,...(flow.done?.math||{})};
+ const done=(sub,d)=>Object.values(sub==='math'?mathDone:flow.done?.[sub]||{}).includes(d);
  const attended=d=>!!state.loginDays?.[d]||['math','tg','bju'].some(sub=>done(sub,d))||Object.values(routine[d]||{}).some(v=>v===true)||Object.values(state.taskDates?.[d]||{}).some(v=>v===true)||Object.values(state.dailyPlanChecks?.[d]||{}).some(v=>v===true)||all.some(x=>x.date===d);
- const mathScore=d=>{const a=Object.entries(daily).filter(([k,v])=>k.startsWith(d+':')&&v.attempts?.length).flatMap(([k,v])=>v.attempts.slice(-1));return a.length?Math.round(a.reduce((n,x)=>n+x.correct,0)/a.reduce((n,x)=>n+x.total,0)*100):null};
+ const mathScore=d=>{const a=Object.entries(daily).filter(([k,v])=>k.startsWith(d+':')&&v.attempts?.length).flatMap(([k,v])=>v.attempts.slice(-1));if(a.length)return Math.round(a.reduce((n,x)=>n+x.correct,0)/a.reduce((n,x)=>n+x.total,0)*100);const answers=new Map();for(const [idx,v] of Object.entries(state.mathPracticeAttempts||{}))for(const x of v.history||[])if((x.date||dayOf(x.at))===d&&x.question&&typeof x.correct==='boolean')answers.set(idx+':'+x.question,x.correct);return answers.size?Math.round([...answers.values()].filter(Boolean).length/answers.size*100):null;};
  const gradeColor=n=>n>=90?'#d5f0d9':n>=80?'#dceaff':n>=70?'#fff0b8':n>=60?'#ffdbb5':'#ffd7d7';
  const letter=n=>n>=90?'A':n>=80?'B':n>=70?'C':n>=60?'D':'E';
  const scored=(sub,d)=>{const a=all.filter(x=>x.date===d&&x.subject===sub&&Number.isFinite(x.grade));return a.length?a[0].grade:null};
