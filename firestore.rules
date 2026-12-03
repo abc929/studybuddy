@@ -22,6 +22,18 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
+    match /classrooms/cloudberry/students/gabriella/artwork/{artId} {
+      allow read: if role() in ['student', 'parent'];
+      allow create: if role() == 'student'
+        && request.resource.data.keys().hasOnly(['id','title','createdAt','image'])
+        && request.resource.data.id == artId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.createdAt is string
+        && request.resource.data.image is string
+        && request.resource.data.image.size() <= 700000;
+      allow update, delete: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }
