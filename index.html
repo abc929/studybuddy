@@ -1509,7 +1509,7 @@ if(iso>='2026-12-02'&&assigned?.[1]!=='Thanks a Million'){const extra=document.c
  const archive=document.createElement('section');archive.className='section card';archive.id='parentArchivedStories';archive.innerHTML='<h2>Archived stories · never assigned</h2>';for(const story of stories.filter(s=>/Día de los Muertos|Halloween/i.test(s[0]))){const d=document.createElement('details'),h=document.createElement('summary');h.textContent=story[0];d.append(h);story[1].forEach(t=>{const p=document.createElement('p');p.textContent=t;d.append(p)});archive.append(d)}views.mom.append(archive);function archiveRole(){archive.hidden=document.documentElement.dataset.cloudRole!=='parent'}new MutationObserver(archiveRole).observe(document.documentElement,{attributes:true,attributeFilter:['data-cloud-role']});archiveRole();const selected=nav.querySelector('.tab.active')?.dataset.view||'today';
  openTab(selected==='holiday-tab'?'literature-tab':selected);
 })();
-</script><script src="./parent-activity.js?v=20261202-math-reconcile-v4"></script><script src="./independent-reading.js?v=20261029"></script><script>
+</script><script src="./parent-activity.js?v=20261202-bju-na-v5"></script><script src="./independent-reading.js?v=20261029"></script><script>
 (function(){
  const lyrics=document.getElementById('goldenLyrics'), korean=document.getElementById('goldenKoreanText'), status=document.getElementById('goldenKoreanStatus');
  if(!lyrics||!korean)return;
