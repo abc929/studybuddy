@@ -32,7 +32,7 @@ function dayOf(value){if(!value)return'';const s=String(value);if(/^\d{4}-\d{2}-
 function prettyDay(iso){if(!iso)return'Undated';return new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
 function prettyTime(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):prettyDay(dayOf(value));}
 function text(v){if(v==null)return'';if(typeof v==='string'||typeof v==='number'||typeof v==='boolean')return String(v);if(Array.isArray(v))return v.map(text).join(' • ');return Object.entries(v).map(([k,x])=>k+': '+text(x)).join(' • ');}
-function score(record){for(const key of ['pct','score','percent','percentage']){const n=Number(record?.[key]);if(Number.isFinite(n)&&n>=0&&n<=100)return n;}return null;}
+function score(record){for(const key of ['pct','score','percent','percentage']){const n=Number(record?.[key]);if(record?.[key]!=null&&Number.isFinite(n)&&n>=0&&n<=100)return n;}return null;}
 function subjectFor(label,explicit){const s=String(explicit||label||'').toLowerCase();if(/government|social stud|history|geography|civics/.test(s))return'Social Studies';if(/science|watershed|experiment/.test(s))return'Science';if(/math|singapore|chapter\s*[1-9]|multiples|factors|addition|subtraction|fractions|division|place value/.test(s))return'Math';if(/tgatb|good and beautiful|language arts|writing|grammar|spelling/.test(s))return'Language Arts';if(/bju|reading|book|story|comprehension|literature/.test(s))return'BJU Reading';return'Other';}
 function buildData(s){
  const records=[];
@@ -54,6 +54,7 @@ function buildData(s){
  for(const x of s.sessions||[])if(x?.at){const subject=subjectFor(x.skill);add({at:x.at,subject,kind:'🧠 Skill practice',title:x.skill||'Practice',summary:[x.ok===true?'Correct':x.ok===false?'Needs review':'',x.hints?'Hint used':'Independent'].filter(Boolean).join(' · '),details:[x.question?['Question',x.question]:null,x.studentAnswer!=null?['Gabriella’s answer',x.studentAnswer]:null,x.expectedAnswer?['Expected answer',x.expectedAnswer]:null,x.feedback?['Feedback',x.feedback]:null].filter(Boolean)});}
  for(const [key,d] of Object.entries(s.mathDaily||{})){const date=dayOf(key.split(':')[0]),details=(d.answers||[]).map((a,i)=>['Answer '+(i+1),String(a||'')+(d.work?.[i]?' · work: '+d.work[i]:'')]);if(date&&details.some(([,a])=>a.trim()))add({date,subject:'Math',kind:'📝 Math lesson work',title:'Saved workbook work',summary:details.length+' saved response(s)',details});}
  for(const [step,w] of Object.entries(s.mathVideosWatched||{}))if(w?.at)add({at:w.at,subject:'Math',kind:'🎬 Math refresher watched',title:w.lesson||'Math video · Step '+(Number(step)+1),summary:'Video completion recorded.'});
+ for(const [key,v] of Object.entries(flow.dailyMathSets||{})){const a=v.attempts?.slice(-1)[0];if(a&&a.total)add({at:a.at,subject:'Math',kind:'Daily skill grade',title:mathSteps[Number(key.split(':')[1])]?.join(' · ')||'Daily math',grade:Math.round(a.correct/a.total*100),summary:a.correct+'/'+a.total+' correct',details:(a.answers||[]).map(x=>[x.question,'Answer: '+x.studentAnswer+' · Expected: '+x.correctAnswer]).concat(a.scratch?[['Scratch work',a.scratch]]:[])});}
  const gratitude=s.gratitudeHistory||{},plain=s.gratitude||{};for(const date of new Set([...Object.keys(gratitude),...Object.keys(plain)])){const r=gratitude[date]||{},body=r.text||plain[date];if(body)add({date,subject:'Other',kind:'💗 Gratitude journal',title:'Gabriella’s gratitude',summary:body,details:r.prayer?[['Prayer she read',r.prayer]]:[]});}
  return records.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||new Date(b.at||b.date||0)-new Date(a.at||a.date||0));
 }
@@ -67,7 +68,7 @@ const VIDEO_MAP={
  '7':[['Adding and subtracting fractions','https://www.mathantics.com/lesson/adding-and-subtracting-fractions']],
  '8':[['Data and graphs','https://www.mathantics.com/lesson/data-and-graphs']]
 };
-let rangeStart='',rangeEnd='';
+let rangeStart='',rangeEnd='',weekOffset=0;
 function detailRow(item,index){const row=el('details',undefined,'pd-row');const sum=el('summary');sum.append(document.createTextNode(prettyTime(item.at||item.date)+' · '+item.kind+' · '+item.title));if(item.grade!==null&&item.grade!==undefined)sum.append(el('span',item.grade+'%','pd-badge'));row.append(sum);if(item.summary)row.append(el('p',item.summary));for(const [label,value] of item.details||[]){row.append(el('p',label+': '+text(value)));}return row;}
 function gradeStats(records,subject){const scores=records.filter(r=>r.subject===subject&&r.grade!==null&&r.grade!==undefined);if(!scores.length)return{count:0,average:null,last:null,best:null};const avg=Math.round(scores.reduce((n,r)=>n+r.grade,0)/scores.length);return{count:scores.length,average:avg,last:scores[0],best:Math.max(...scores.map(r=>r.grade))};}
 function section(title,id,subtitle){const box=el('section',undefined,'pd-section');box.id=id;box.append(el('h3',title));if(subtitle)box.append(el('p',subtitle,'pd-muted'));return box;}
@@ -79,6 +80,33 @@ function render(){
  if(document.documentElement.dataset.cloudRole!=='parent'){panel.append(el('p','Sign in with the parent Google account to view Gabriella’s synced records.','notice'));return;}
  if(document.documentElement.dataset.parentDataReady!=='yes'){panel.append(el('p','Connecting to Gabriella’s cloud schoolwork…','notice'));return;}
  const state=window.cloudberryStateApi?.exportState?.()||{},all=buildData(state),records=all.filter(r=>(!rangeStart||r.date>=rangeStart)&&(!rangeEnd||r.date<=rangeEnd));
+ 
+ const week=el('section',undefined,'pd-section');week.append(el('h3','🗓️ Weekly school dashboard'));
+ const now=new Date(), monday=new Date(now);monday.setDate(now.getDate()-((now.getDay()+6)%7)+7*weekOffset);
+ const days=Array.from({length:5},(_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return dayOf(d);});
+ const nav=el('div',undefined,'pd-actions');for(const [label,delta] of [['← Previous week',-1],['Next week →',1]]){const b=el('button',label,'soft');b.type='button';b.onclick=()=>{weekOffset+=delta;render()};nav.append(b)}week.append(el('p',prettyDay(days[0])+' – '+prettyDay(days[4]),'pd-muted'),nav);
+ const flow=state.subjectFlow||{}, daily=flow.dailyMathSets||{}, routine=state.dailyPlanRoutine||{};
+ const done=(sub,d)=>Object.values(flow.done?.[sub]||{}).includes(d);
+ const mathScore=d=>{const a=Object.entries(daily).filter(([k,v])=>k.startsWith(d+':')&&v.attempts?.length).flatMap(([k,v])=>v.attempts.slice(-1));return a.length?Math.round(a.reduce((n,x)=>n+x.correct,0)/a.reduce((n,x)=>n+x.total,0)*100):null};
+ const gradeColor=n=>n>=90?'#d5f0d9':n>=80?'#dceaff':n>=70?'#fff0b8':n>=60?'#ffdbb5':'#ffd7d7';
+ const letter=n=>n>=90?'A':n>=80?'B':n>=70?'C':n>=60?'D':'E';
+ const scored=(sub,d)=>{const a=all.filter(x=>x.date===d&&x.subject===sub&&Number.isFinite(x.grade));return a.length?a[0].grade:null};
+ const rows=[
+ ['Signed in',d=>!!state.loginDays?.[d]],
+ ['Math',d=>done('math',d),mathScore],
+ ['The Good and the Beautiful',d=>done('tg',d),d=>scored('Language Arts',d)],
+ ['BJU reading',d=>done('bju',d)],
+ ['BJU questions submitted',d=>all.some(x=>x.date===d&&x.kind==='📚 BJU submitted answers'),d=>scored('BJU Reading',d)],
+ ['Science',d=>!!routine[d]?.science||all.some(x=>x.date===d&&x.subject==='Science'&&x.grade!=null),d=>scored('Science',d)],
+ ['History / Social Studies',d=>!!routine[d]?.enrichment||all.some(x=>x.date===d&&x.subject==='Social Studies'&&x.grade!=null),d=>scored('Social Studies',d)],
+ ['Independent reading',d=>(state.readingLog||[]).some(x=>x.date===d&&x.source==='Independent reading')],
+ ['Gratitude',d=>!!(state.gratitudeHistory?.[d]?.text||state.gratitude?.[d])],
+ ['Prayer',d=>!!routine[d]?.prayer]
+ ];
+ const login=days.filter(d=>state.loginDays?.[d]).length;week.append(el('p',login+' of 5 weekdays with a recorded student sign-in. Older sign-ins may not be recorded.','pd-muted'));
+ const wrap=el('div');wrap.style.overflowX='auto';const wt=el('table',undefined,'pd-summary-table');wt.style.minWidth='620px';const wh=el('tr');['Activity','Mon','Tue','Wed','Thu','Fri'].forEach(x=>wh.append(el('th',x)));wt.append(wh);
+ for(const [label,check,grade] of rows){const tr=el('tr');tr.append(el('th',label));for(const d of days){const n=grade?grade(d):null,c=el('td');c.style.cssText='text-align:center;border-radius:8px;padding:8px;color:#253446;background:'+(n!==null?gradeColor(n):check(d)?'#d5f0d9':'#eef0f4');c.append(el('strong',check(d)?'✓':n!==null?'Work saved':'—'));if(n!==null)c.append(el('div',letter(n)+' · '+n+'%'));tr.append(c)}wt.append(tr)}wrap.append(wt);week.append(wrap);
+ const legend=el('div',undefined,'pd-actions');for(const n of [95,85,75,65,55]){const c=el('span',letter(n),'pd-badge');c.style.cssText='background:'+gradeColor(n)+';color:#253446;padding:5px 10px;border-radius:8px';legend.append(c)}week.append(legend,el('p','✓ Completed or recorded · — no evidence yet. No score is not a zero. External lessons are only recorded when checked or a score is saved.','pd-muted'));panel.append(week);
  const controls=el('div',undefined,'pd-controls');const startLabel=el('label','From date'),start=el('input');start.type='date';start.value=rangeStart;start.onchange=()=>{rangeStart=start.value;render();};startLabel.append(start);const endLabel=el('label','Through date'),end=el('input');end.type='date';end.value=rangeEnd;end.onchange=()=>{rangeEnd=end.value;render();};endLabel.append(end);controls.append(startLabel,endLabel);const reset=el('button','All dates','soft');reset.type='button';reset.onclick=()=>{rangeStart='';rangeEnd='';render();};controls.append(reset);panel.append(controls);
  const completed=records.filter(r=>r.kind==='✅ Completed lesson').length,graded=records.filter(r=>r.grade!==null&&r.grade!==undefined).length,logCount=records.filter(r=>r.kind==='📕 Reading log'||r.kind==='📗 Book log').length,submissions=records.filter(r=>r.kind==='📚 BJU submitted answers').length;
  const stats=el('div',undefined,'pd-stats');[[records.length,'dated records'],[completed,'completed lessons'],[graded,'scored checks'],[logCount,'reading-log entries'],[submissions,'BJU submissions']].forEach(([n,label])=>{const c=el('div',undefined,'pd-stat');c.append(el('b',n),el('span',label,'pd-muted'));stats.append(c);});panel.append(stats);
