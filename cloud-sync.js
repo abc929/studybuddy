@@ -162,7 +162,7 @@ if (!configured) {
           if (entry?.text) combined.gratitude[day]=entry.text;
         }
       }
-      for (const key of ['bjuAnswers','bjuDrafts','mathPracticeAttempts','mathVideosWatched','taskDates','dailyPlanChecks','dailyPlanRoutine']) {
+      for (const key of ['bjuAnswers','bjuDrafts','mathPracticeAttempts','mathVideosWatched','taskDates','dailyPlanChecks','dailyPlanRoutine','loginDays']) {
         combined[key]={...(local?.[key]||{}),...(remote?.[key]||{})};
       }
       combined.subjectFlow={...(local?.subjectFlow||{}),...(remote?.subjectFlow||{})};
@@ -170,6 +170,7 @@ if (!configured) {
       for (const sub of ['math','tg','bju']) {
         combined.subjectFlow.done[sub]={...(local?.subjectFlow?.done?.[sub]||{}),...(remote?.subjectFlow?.done?.[sub]||{})};
       }
+      combined.subjectFlow.dailyMathSets={...(local?.subjectFlow?.dailyMathSets||{}),...(remote?.subjectFlow?.dailyMathSets||{})};
       combined.subjectFlow.practiceGrades={...(local?.subjectFlow?.practiceGrades||{}),...(remote?.subjectFlow?.practiceGrades||{})};
       for (const field of ['readingGrades','readingLog','libraryBooks','chapterAssessments']) {
         const merged=new Map();
@@ -316,6 +317,17 @@ if (!configured) {
           }
         }
         if (currentUid !== user.uid) return;
+        const recordAttendance=()=>{
+          if(signedInRole!=='student'||currentUid!==user.uid)return;
+          const api=window.cloudberryStateApi,st=api?.exportState?.();if(!st)return;
+          const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+          if(st.loginDays?.[day])return;
+          st.loginDays={...(st.loginDays||{}),[day]:now.toISOString()};
+          api.importState(st);
+          window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(api.exportState()))}));
+        };
+        recordAttendance();
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)recordAttendance()});
         stopListening = dbSdk.onSnapshot(ref, (snap) => {
           if (!snap.exists()) return;
           const remote = snap.data()?.state;
