@@ -227,6 +227,11 @@ if (!configured) {
     });
 
     // Test signals live in a separate Firestore document and never touch student state.
+    const artCollection=dbSdk.collection(db,'classrooms','cloudberry','students','gabriella','artwork');
+    window.cloudberryArtCloud={
+      async list(){if(!currentUid||!['student','parent'].includes(signedInRole))throw Error('Sign in first');const snap=await dbSdk.getDocsFromServer(artCollection);return snap.docs.map(d=>d.data());},
+      async save(record){if(!currentUid||signedInRole!=='student')throw Error('Student sign-in required');const ref=dbSdk.doc(artCollection,record.id);const existing=await dbSdk.getDocFromServer(ref);if(!existing.exists())await dbSdk.setDoc(ref,record);}
+    };
     const testRef = dbSdk.doc(db, 'syncTests', 'cloudberry-parent');
     let signedInRole = null;
     const testStatus = document.getElementById('syncTestStatus');
