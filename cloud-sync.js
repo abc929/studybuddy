@@ -119,6 +119,7 @@ if (!configured) {
     const provider = new authSdk.GoogleAuthProvider();
     let stopListening = null;
     let writeChain = Promise.resolve();
+    let pendingWrites = 0;
     let currentUid = null;
     const hasActivity = (state) => Boolean(state && (
       (state.sessions || []).length ||
@@ -170,7 +171,13 @@ if (!configured) {
       for (const sub of ['math','tg','bju']) {
         combined.subjectFlow.done[sub]={...(local?.subjectFlow?.done?.[sub]||{}),...(remote?.subjectFlow?.done?.[sub]||{})};
       }
-      combined.subjectFlow.dailyMathSets={...(local?.subjectFlow?.dailyMathSets||{}),...(remote?.subjectFlow?.dailyMathSets||{})};
+      combined.subjectFlow.dailyMathSets={...(remote?.subjectFlow?.dailyMathSets||{}),...(local?.subjectFlow?.dailyMathSets||{})};
+      for (const [key,entry] of Object.entries(remote?.subjectFlow?.dailyMathSets||{})) {
+        const mine=local?.subjectFlow?.dailyMathSets?.[key]; if(!mine)continue;
+        const attempts=[...new Map([...(entry.attempts||[]),...(mine.attempts||[])].map(a=>[a.at||JSON.stringify(a),a])).values()];
+        combined.subjectFlow.dailyMathSets[key]={...entry,...mine,attempts};
+      }
+      combined.subjectFlow.mastered={...(remote?.subjectFlow?.mastered||{}),...(local?.subjectFlow?.mastered||{})};
       combined.subjectFlow.practiceGrades={...(local?.subjectFlow?.practiceGrades||{}),...(remote?.subjectFlow?.practiceGrades||{})};
       for (const field of ['readingGrades','readingLog','libraryBooks','chapterAssessments']) {
         const merged=new Map();
@@ -334,7 +341,7 @@ if (!configured) {
         recordAttendance();
         document.addEventListener('visibilitychange',()=>{if(!document.hidden)recordAttendance()});
         stopListening = dbSdk.onSnapshot(ref, (snap) => {
-          if (!snap.exists()) return;
+          if (!snap.exists() || pendingWrites || snap.metadata.hasPendingWrites) return;
           const remote = snap.data()?.state;
           const local = window.cloudberryStateApi?.exportState?.();
           if (remote && local && JSON.stringify(remote) !== JSON.stringify(local)) {
@@ -357,6 +364,7 @@ if (!configured) {
       const uid = currentUid;
       const ref = dbSdk.doc(db, 'classrooms', 'cloudberry', 'students', 'gabriella');
       const snapshot = JSON.parse(JSON.stringify(event.detail));
+      pendingWrites++;
       writeChain = writeChain.then(() => {
         if (currentUid !== uid) return;
         status('Saving progress securely…');
@@ -366,7 +374,7 @@ if (!configured) {
       }).catch((error) => {
         console.error(error);
         if (currentUid === uid) status('Cloud save failed. Your progress is still saved on this device.');
-      });
+      }).finally(() => { pendingWrites--; });
     });
   } catch (error) {
     console.error(error);
