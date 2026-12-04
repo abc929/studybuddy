@@ -909,6 +909,7 @@ function render(){
  ['science','🔬','12:35',assignedReading(date,'science')?'Science reading · '+assignedReading(date,'science'):'Miacademy Structures of Science · assigned lesson','#science-tab'],
  ['lunch','🥗','1:15','Lunch and break',null],
  ['math','➗','2:00',item('math',date).title,'#math'],
+ ...(date==='2026-12-04'?[['civics','🌎','2:30','Social Studies · Three Levels of Government + Quick Knowledge Check','#social-tab']]:[]),
  ...(assignedReading(date,'social')?[['enrichment','🌎','2:45','Social Studies reading · '+assignedReading(date,'social'),'#social-tab']]:[1,3,5].includes(now.getDay())?[['enrichment','🎬','2:45','Movie Connection','#movies']]:[]),
  ['pe','🎬','3:15',date>='2026-12-07'&&date<='2026-12-11'?'Movie or TV time (YouTube or Tubi)':'PE and movement',null],
  ['creative','🎨','','Optional creative choice',null]
@@ -923,7 +924,7 @@ function render(){
  var label=document.createElement('span');label.style.flex='1';label.style.overflowWrap='anywhere';
  var words=(line[2]?line[2]+' · ':'')+line[1]+' '+line[3]+(id==='math'&&isPractice(item('math',date).idx)?(practicePassed(item('math',date).idx)?' · ✅ Practice passed':' · 🔒 70% required'):'');
  if(line[4]){
-  var a=document.createElement('a');a.textContent=words+' ↗';a.href=line[4].startsWith('#')?line[4]:line[4];if(line[4].startsWith('#')){a.onclick=function(e){e.preventDefault();document.querySelector('.tab[data-view="'+line[4].slice(1)+'"]')?.click();requestAnimationFrame(function(){var target=document.getElementById(id==='math'?(date==='2026-11-25'?'singaporeChapterQuiz':'flowMathLesson'):id==='bju'?'bjuReading':id==='tg'?'clockmaker':line[4].slice(1));target?.scrollIntoView({block:'start',behavior:'smooth'});});};}else{a.target='_blank';a.rel='noopener noreferrer';}label.append(a);
+  var a=document.createElement('a');a.textContent=words+' ↗';a.href=line[4].startsWith('#')?line[4]:line[4];if(line[4].startsWith('#')){a.onclick=function(e){e.preventDefault();document.querySelector('.tab[data-view="'+line[4].slice(1)+'"]')?.click();if(id==='civics'){var sel=document.getElementById('localLesson');if(sel&&sel.value!=='federal'){sel.value='federal';sel.dispatchEvent(new Event('change'));}}requestAnimationFrame(function(){var target=document.getElementById(id==='math'?(date==='2026-11-25'?'singaporeChapterQuiz':'flowMathLesson'):id==='bju'?'bjuReading':id==='tg'?'clockmaker':id==='civics'?'marylandCivics':line[4].slice(1));target?.scrollIntoView({block:'start',behavior:'smooth'});});};}else{a.target='_blank';a.rel='noopener noreferrer';}label.append(a);
  }else label.textContent=words;
  c.onchange=function(){
    if(isSubject){var accepted=saveCheck(id,date,c.checked);if(accepted===false){c.checked=false;var reminder=document.getElementById('practiceGateMessage');if(!reminder){reminder=document.createElement('p');reminder.id='practiceGateMessage';reminder.className='notice';box.insertBefore(reminder,list);}reminder.textContent='Math practice is still locked. Complete the in-app assessment and earn at least 70% before checking this lesson finished.';return;}}
