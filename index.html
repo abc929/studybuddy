@@ -887,13 +887,15 @@ return true;
 }
 function itemForDate(subject,date){return subject==='bju'?item('bju',date).assigned:item(subject,date);}
 function assignedReading(date,topic){var science=['Forests as Living Watersheds','Trees, Runoff, and Flooding','Where Stormwater Goes','Habitat Fragmentation and Adaptation','Wildlife in Changing Habitats','Follow a Drop of Water','Designing a Fair Test'];var social=['How Local Decisions Are Made','Rivers and Communities'];var dates=['2026-11-25','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-07'];var i=dates.indexOf(date);if(topic==='science')return science[i]||'';return ({'2026-11-25':social[0],'2026-11-30':social[1]})[date]||'';}window.cloudberryAssignedReading=assignedReading;
-function mount(box){
-function render(){
- var now=new Date(),date=iso(now),weekend=!isSchool(now),coop=now.getDay()===2&&date>='2027-01-19';
+function mount(box,readOnly=false){
+ var selectedDate=null;
+ function render(){
+ var now=selectedDate?new Date(selectedDate+'T12:00:00'):new Date(),date=iso(now),weekend=!isSchool(now),coop=now.getDay()===2&&date>='2027-01-19';
  box.replaceChildren();
  var summary=document.createElement('p');
  summary.innerHTML='<b>'+new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric'}).format(now)+'</b> · Math checks itself off after a correct submission; check other activities when finished';
  box.append(summary);
+ if(readOnly){const picker=document.createElement('input');picker.type='date';picker.value=date;picker.setAttribute('aria-label','Review school date');picker.onchange=()=>{if(picker.value){selectedDate=picker.value;render();}};const bar=document.createElement('div');bar.className='row';for(const [name,delta] of [['Previous school day',-1],['Today',0],['Next school day',1]]){const b=document.createElement('button');b.type='button';b.className='soft';b.textContent=name;b.onclick=()=>{const d=delta?new Date(now):new Date();if(delta){do{d.setDate(d.getDate()+delta)}while(!isSchool(d));}selectedDate=iso(d);render();};bar.append(b);}box.append(picker,bar);const msg=document.createElement('p');msg.className='tiny muted';msg.textContent=document.documentElement.dataset.parentDataReady!=='yes'?'Sign in and wait for cloud progress before relying on completion status.':date>iso()?'Preview: assignments may advance if current work is completed.':'Read-only school plan using synced progress.';box.append(msg);if(document.documentElement.dataset.parentDataReady!=='yes')return;}
  if(date==='2026-12-03'){
  var concert=document.createElement('section');concert.className='notice';concert.style.cssText='padding:18px;margin:12px 0;background:#fff4df;border:1px solid #d6b477;border-radius:14px';
  concert.innerHTML='<h3>🎄 Happy Pentatonix Concert Day!</h3><p>Today is a condensed school day! Complete Language Arts and Math, then enjoy the concert tonight. Start your morning with a little Christmas music.</p><a href="https://www.youtube.com/watch?v=WSUFzC6_fp8" target="_blank" rel="noopener noreferrer">▶ Play Carol of the Bells — Pentatonix (official video)</a>';
@@ -917,14 +919,15 @@ function render(){
  ];
  if(date==='2026-12-03')lines=lines.filter(function(line){return ['prayer','breakfast','meds','tg','lunch','math'].includes(line[0]);});
  var completed=0,routine={};try{routine=JSON.parse(localStorage.getItem('cloudberry-routine-'+date)||'{}')}catch(e){}
+ if(readOnly)routine=window.cloudberryStateApi?.exportState()?.dailyPlanRoutine?.[date]||{};
  var list=document.createElement('div');list.style.cssText='display:grid;gap:9px';
  lines.forEach(function(line){
  var id=line[0],r=document.createElement('label');r.className='task';r.style.cssText='display:flex;gap:12px;align-items:center;padding:12px';
  var c=document.createElement('input');c.type='checkbox';c.style.cssText='width:21px;height:21px;flex-shrink:0';
- var isSubject=id==='math'||id==='tg'||id==='bju';c.checked=isSubject?checked(id,date):!!routine[id];if(c.checked)completed++;if(id==='math'&&item('math',date).idx>=17)c.disabled=true;
+ var isSubject=id==='math'||id==='tg'||id==='bju';c.checked=isSubject?checked(id,date):!!routine[id];if(c.checked)completed++;if(readOnly)c.disabled=true;if(id==='math'&&item('math',date).idx>=17)c.disabled=true;
  var label=document.createElement('span');label.style.flex='1';label.style.overflowWrap='anywhere';
  var words=(line[2]?line[2]+' · ':'')+line[1]+' '+line[3]+(id==='math'&&isPractice(item('math',date).idx)?(practicePassed(item('math',date).idx)?' · ✅ Practice passed':' · 🔒 70% required'):'');
- if(line[4]){
+ if(line[4]&&!readOnly){
   var a=document.createElement('a');a.textContent=words+' ↗';a.href=line[4].startsWith('#')?line[4]:line[4];if(line[4].startsWith('#')){a.onclick=function(e){e.preventDefault();document.querySelector('.tab[data-view="'+line[4].slice(1)+'"]')?.click();if(id==='science'&&line[4]==='#science-fair')window.cloudberryOpenScienceVideoWeek?.(date);if(id==='branchesWeek')window.cloudberryOpenBranchesWeek?.(date);if(id==='civics'){var sel=document.getElementById('localLesson');if(sel&&sel.value!=='federal'){sel.value='federal';sel.dispatchEvent(new Event('change'));}}requestAnimationFrame(function(){var target=document.getElementById(id==='math'?(date==='2026-11-25'?'singaporeChapterQuiz':'flowMathLesson'):id==='bju'?'bjuReading':id==='tg'?'clockmaker':id==='civics'?'marylandCivics':id==='branchesWeek'?'branchesWeek':id==='science'&&line[4]==='#science-fair'?'scienceVideoWeek':line[4].slice(1));target?.scrollIntoView({block:'start',behavior:'smooth'});});};}else{a.target='_blank';a.rel='noopener noreferrer';}label.append(a);
  }else label.textContent=words;
  c.onchange=function(){
@@ -944,6 +947,7 @@ function refresh(){if(active)return;active=true;try{render();}finally{active=fal
 window.addEventListener('cloudberry:remote-update',refresh);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
 }
+const parentPlan=document.createElement('section');parentPlan.className='card section';parentPlan.id='parentDatePlan';document.getElementById('mom').prepend(parentPlan);mount(parentPlan,true);
 function persistMathRecord(idx,attempts,event){
  const api=window.cloudberryStateApi;
  if(!api)return;
@@ -1436,6 +1440,7 @@ if(iso>='2026-12-02'&&assigned?.[1]!=='Thanks a Million'){const extra=document.c
 
  const civics=document.getElementById('marylandCivics');
  if(civics)views['social-tab'].appendChild(civics);
+ const branches=document.getElementById('branchesWeek');if(branches)views['social-tab'].prepend(branches);
  const topicFor=title=>{
   if(/math|number|rounding|patterns|comparing|ordering/i.test(title))return 'hidden-math-reading';
   if(/geography|river|government|constitution|declaration|election|citizen|communit|civic|map/i.test(title))return 'social-tab';
