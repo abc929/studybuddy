@@ -945,6 +945,7 @@ render();
 var active=false;
 function refresh(){if(active)return;active=true;try{render();}finally{active=false;}}
 window.addEventListener('cloudberry:remote-update',refresh);
+if(readOnly)window.addEventListener('cloudberry:parent-connected',refresh);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
 }
 const parentPlan=document.createElement('section');parentPlan.className='card section';parentPlan.id='parentDatePlan';document.getElementById('mom').prepend(parentPlan);mount(parentPlan,true);
