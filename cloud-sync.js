@@ -269,6 +269,7 @@ if (!configured) {
       signedInRole = null;
       document.documentElement.dataset.cloudRole = 'signed-out';
       document.documentElement.dataset.parentDataReady = 'no';
+      delete document.documentElement.dataset.parentUpdatedAt;
       setSignedIn(user);
       setParentAccess(false);
       if (!user) {
@@ -289,14 +290,17 @@ if (!configured) {
         // Await authenticated cloud read before showing dated student work.
         const ref = dbSdk.doc(db, 'classrooms', 'cloudberry', 'students', 'gabriella');
         if (role === 'parent') {
-          const parentSnap = await dbSdk.getDoc(ref);
+          const parentSnap = await dbSdk.getDocFromServer(ref);
+          document.documentElement.dataset.parentUpdatedAt = parentSnap.data()?.updatedAt?.toDate?.()?.toISOString() || '';
           if (window.cloudberryStateApi?.importState) {
             window.cloudberryStateApi.importState(parentSnap.exists() ? (parentSnap.data()?.state || {}) : {});
           }
           document.documentElement.dataset.parentDataReady = 'yes';
           window.dispatchEvent(new Event('cloudberry:parent-connected'));
           showParentOrProgress('mom');
-          stopListening = dbSdk.onSnapshot(ref, snap => {
+          stopListening = dbSdk.onSnapshot(ref, {includeMetadataChanges:true}, snap => {
+            if(snap.metadata.fromCache){document.documentElement.dataset.parentDataReady='no';return;}
+            document.documentElement.dataset.parentUpdatedAt = snap.data()?.updatedAt?.toDate?.()?.toISOString() || '';
             if (window.cloudberryStateApi?.importState) {
               window.cloudberryStateApi.importState(snap.exists() ? (snap.data()?.state || {}) : {});
             }
@@ -304,7 +308,7 @@ if (!configured) {
             window.dispatchEvent(new Event('cloudberry:parent-connected'));
             status('Parent view connected · read-only progress');
             showParentOrProgress('mom');
-          }, error => { console.error(error); status('Could not load parent view. Check account permissions and Firestore rules.'); });
+          }, error => { console.error(error); document.documentElement.dataset.parentDataReady='no'; status('Could not load parent view. Check account permissions and Firestore rules.'); });
           return;
         }
         const firstRead = await dbSdk.getDoc(ref);
