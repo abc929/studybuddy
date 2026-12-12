@@ -372,7 +372,21 @@ if (!configured) {
       writeChain = writeChain.then(() => {
         if (currentUid !== uid) return;
         status('Saving progress securely…');
-        return dbSdk.setDoc(ref, { state: snapshot, updatedAt: dbSdk.serverTimestamp() });
+        return dbSdk.runTransaction(db, async tx => {
+          const latest=await tx.get(ref);
+          const remote=latest.data()?.state||{};
+          const next={...snapshot};
+          // Preserve independently submitted V2 records; newer submission wins on the same key.
+          for(const field of ['learningPassport','v2Lessons']){
+            next[field]={...(remote[field]||{}),...(snapshot[field]||{})};
+            for(const [key,value] of Object.entries(remote[field]||{})){
+              const mine=snapshot[field]?.[key];
+              if(!mine||String(value?.submittedAt||value?.completedAt||'')>String(mine?.submittedAt||mine?.completedAt||''))next[field][key]=value;
+            }
+          }
+          if(currentUid!==uid||signedInRole!=='student')throw Error('Student session changed during save');
+          tx.set(ref,{state:next,updatedAt:dbSdk.serverTimestamp()});
+        });
       }).then(() => {
         if (currentUid === uid) status('Saved securely · updates appear on your other signed-in device.');
       }).catch((error) => {
