@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [cloudberry-v2]
+    branches: [cloudberry-v2, main]
 jobs:
   static-checks:
     runs-on: ubuntu-latest
