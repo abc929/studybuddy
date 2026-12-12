@@ -10,6 +10,7 @@
   if(student())return false;
   if(el.matches('input,textarea,[contenteditable="true"]'))return !el.matches('input[type="search"]');
   if(el.matches('button'))return !safeButton(el);
+  if(el.matches('select'))return !['clockmakerChapter','branchesDay','localLesson'].includes(el.id);
   return false;
  };
  const apply=()=>{
@@ -23,14 +24,14 @@
    else if(privateView(view.id))view.hidden=!student()&&!parent();
    else view.hidden=false;
   }
-  for(const el of document.querySelectorAll('.view input,.view textarea,.view button,.view [contenteditable="true"]')){
+  for(const el of document.querySelectorAll('.view input,.view textarea,.view select,.view button,.view [contenteditable="true"]')){
    if(locked(el)){if(!el.disabled){el.dataset.v2ReadOnly='yes';el.disabled=true;}if(el.isContentEditable){el.dataset.v2Editable='yes';el.contentEditable='false';}}
    else if(el.dataset.v2ReadOnly==='yes'){delete el.dataset.v2ReadOnly;el.disabled=false;}
    if(student()&&el.dataset.v2Editable==='yes'){delete el.dataset.v2Editable;el.contentEditable='true';}
   }
  };
  for(const type of ['click','beforeinput','change','submit','keydown'])document.addEventListener(type,e=>{
-  if(student())return;const t=e.target.closest?.('button,input,textarea,[contenteditable],form');
+  if(student())return;const t=e.target.closest?.('button,input,textarea,select,[contenteditable],form');
   if(t&&(locked(t)||type==='submit'&&t.closest('.view')?.id!=='mom')){e.preventDefault();e.stopImmediatePropagation();}
  },true);
  let scheduled=false;const schedule=()=>{if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;apply();});};
