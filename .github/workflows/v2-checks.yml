@@ -13,3 +13,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test v2/release.test.cjs
+
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node --test v2/browser.test.cjs
