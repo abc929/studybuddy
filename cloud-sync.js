@@ -132,6 +132,8 @@ if (!configured) {
       Object.keys(state.subjectFlow?.done?.tg || {}).length ||
       Object.keys(state.subjectFlow?.done?.bju || {}).length ||
       Object.keys(state.bjuAnswers || {}).length ||
+      Object.keys(state.learningPassport || {}).length ||
+      Object.keys(state.v2Lessons || {}).length ||
       (state.chapterAssessments || []).length ||
       (state.readingLog || []).length ||
       (state.libraryBooks || []).length ||
@@ -143,6 +145,14 @@ if (!configured) {
 
     // Migrate gratitude and reading records that were previously only on a student device.
     // Parent view must never merge the parent's local browser data into student work.
+    function mergeSubmissions(remote={},local={}) {
+      const out={...(remote||{}),...(local||{})};
+      for(const [key,value] of Object.entries(remote||{})){
+        const mine=local?.[key];
+        if(!mine||String(value?.submittedAt||value?.completedAt||'')>String(mine?.submittedAt||mine?.completedAt||''))out[key]=value;
+      }
+      return out;
+    }
     function mergeStudentData(remote, local) {
       const combined = {...local, ...remote};
       const old = {...(local?.gratitude || {})};
@@ -188,6 +198,7 @@ if (!configured) {
         }
         combined[field]=[...merged.values()];
       }
+      for(const field of ['learningPassport','v2Lessons']) combined[field]=mergeSubmissions(remote?.[field],local?.[field]);
       return combined;
     }
 
@@ -279,6 +290,7 @@ if (!configured) {
       status('Checking account permissions…');
       try {
         const accessSnap = await dbSdk.getDoc(dbSdk.doc(db, 'access', user.uid));
+        if(currentUid!==user.uid)return;
         const role = accessSnap.exists() ? accessSnap.data()?.role : null;
         if (!['student', 'parent'].includes(role)) {
           status('This Google account has not been assigned a StudyBuddy role. Ask Angela to finish account setup.');
@@ -291,6 +303,7 @@ if (!configured) {
         const ref = dbSdk.doc(db, 'classrooms', 'cloudberry', 'students', 'gabriella');
         if (role === 'parent') {
           const parentSnap = await dbSdk.getDocFromServer(ref);
+          if(currentUid!==user.uid||signedInRole!=='parent')return;
           document.documentElement.dataset.parentUpdatedAt = parentSnap.data()?.updatedAt?.toDate?.()?.toISOString() || '';
           if (window.cloudberryStateApi?.importState) {
             window.cloudberryStateApi.importState(parentSnap.exists() ? (parentSnap.data()?.state || {}) : {});
@@ -311,7 +324,8 @@ if (!configured) {
           }, error => { console.error(error); document.documentElement.dataset.parentDataReady='no'; status('Could not load parent view. Check account permissions and Firestore rules.'); });
           return;
         }
-        const firstRead = await dbSdk.getDoc(ref);
+        const firstRead = await dbSdk.getDocFromServer(ref);
+        if(currentUid!==user.uid||signedInRole!=='student')return;
         if (!firstRead.exists()) {
           const local = window.cloudberryStateApi?.exportState?.();
           if (!local) throw new Error('Study progress is not ready.');
@@ -345,11 +359,13 @@ if (!configured) {
         recordAttendance();
         document.addEventListener('visibilitychange',()=>{if(!document.hidden)recordAttendance()});
         stopListening = dbSdk.onSnapshot(ref, (snap) => {
-          if (!snap.exists() || pendingWrites || snap.metadata.hasPendingWrites) return;
+          if (currentUid!==user.uid||signedInRole!=='student'||!snap.exists() || pendingWrites || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
           const remote = snap.data()?.state;
           const local = window.cloudberryStateApi?.exportState?.();
           if (remote && local && JSON.stringify(remote) !== JSON.stringify(local)) {
-            window.cloudberryStateApi.importState(remote);
+            const next={...remote};
+            for(const field of ['learningPassport','v2Lessons'])next[field]=mergeSubmissions(remote[field],local[field]);
+            window.cloudberryStateApi.importState(next);
           }
           status('Synced securely · updates appear on your other signed-in device.');
         }, (error) => {
@@ -370,7 +386,7 @@ if (!configured) {
       const snapshot = JSON.parse(JSON.stringify(event.detail));
       pendingWrites++;
       writeChain = writeChain.then(() => {
-        if (currentUid !== uid) return;
+        if (currentUid !== uid||signedInRole!=='student') return;
         status('Saving progress securely…');
         return dbSdk.runTransaction(db, async tx => {
           const latest=await tx.get(ref);
