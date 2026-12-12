@@ -163,7 +163,7 @@ if (!configured) {
           if (entry?.text) combined.gratitude[day]=entry.text;
         }
       }
-      for (const key of ['bjuAnswers','bjuDrafts','mathPracticeAttempts','mathVideosWatched','taskDates','dailyPlanChecks','dailyPlanRoutine','loginDays','learningPassport']) {
+      for (const key of ['bjuAnswers','bjuDrafts','mathPracticeAttempts','mathVideosWatched','taskDates','dailyPlanChecks','dailyPlanRoutine','loginDays','learningPassport','v2Lessons']) {
         combined[key]={...(local?.[key]||{}),...(remote?.[key]||{})};
       }
       combined.subjectFlow={...(local?.subjectFlow||{}),...(remote?.subjectFlow||{})};
