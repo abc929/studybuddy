@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
 const sync=fs.readFileSync('cloud-sync.js','utf8');
 test('V2 modules exist, parse and mount exactly once',()=>{
- for(const name of ['parent-overview','review-queue','learning-passport','foundations-week','print-center']){
+ for(const name of ['parent-overview','review-queue','learning-passport','foundations-week','print-center','read-only']){
   const file='v2/'+name+'.js';
   new vm.Script(fs.readFileSync(file,'utf8'),{filename:file});
   assert.equal(html.split('./'+file).length,2,file);
