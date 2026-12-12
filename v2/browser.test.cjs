@@ -54,3 +54,22 @@ test('passport locks before trip date and records a completed trip only after re
   assert.match(await page.locator('#parentPassport').textContent(),/1 countries explored/);
  }finally{await browser.close();}
 });
+
+test('read-only account guard blocks student answer controls and preserves navigation',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();
+  await page.setContent('<html><body><nav><button class="tab" data-view="today">Today</button><button class="tab" data-view="mom">Mom</button></nav><section class="view" id="today"><form><input type="checkbox"><textarea></textarea><select id="answer"><option>A</option></select><button type="submit">Submit</button></form><button>Watch video</button></section><section class="view" id="mom"><button>Print</button></section></body></html>');
+  await page.evaluate(()=>document.documentElement.dataset.cloudRole='parent');
+  await page.addScriptTag({content:fs.readFileSync('v2/read-only.js','utf8')});
+  for(const selector of ['#today input','#today textarea','#answer','#today button[type=submit]'])assert.ok(await page.locator(selector).isDisabled(),selector);
+  assert.ok(await page.locator('#today button').last().isEnabled());
+  assert.ok(await page.locator('#mom button').isEnabled());
+  await page.evaluate(()=>document.documentElement.dataset.cloudRole='viewer');
+  await page.waitForFunction(()=>document.getElementById('mom').hidden);
+  assert.ok(await page.locator('#today textarea').isDisabled());
+  await page.evaluate(()=>document.documentElement.dataset.cloudRole='student');
+  await page.waitForFunction(()=>!document.querySelector('#today textarea').disabled);
+  assert.ok(await page.locator('#today input').isEnabled());
+ }finally{await browser.close();}
+});
