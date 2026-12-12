@@ -292,13 +292,14 @@ if (!configured) {
         const accessSnap = await dbSdk.getDoc(dbSdk.doc(db, 'access', user.uid));
         if(currentUid!==user.uid)return;
         const role = accessSnap.exists() ? accessSnap.data()?.role : null;
-        if (!['student', 'parent'].includes(role)) {
+        if (!['student', 'parent', 'viewer'].includes(role)) {
           status('This Google account has not been assigned a StudyBuddy role. Ask Angela to finish account setup.');
           return;
         }
         signedInRole = role;
         document.documentElement.dataset.cloudRole = role;
         setParentAccess(role === 'parent');
+        if(role==='viewer'){status('Viewer connected · lessons only, no student records or submissions.');return;}
         // Await authenticated cloud read before showing dated student work.
         const ref = dbSdk.doc(db, 'classrooms', 'cloudberry', 'students', 'gabriella');
         if (role === 'parent') {
