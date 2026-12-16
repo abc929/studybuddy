@@ -1566,4 +1566,41 @@ $('artCamera').onchange=capture;$('artPicker').onchange=capture;$('artPrev').onc
 let x=0;$('artBook').addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX},{passive:true});$('artBook').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x;if(Math.abs(d)>55){page=Math.max(0,Math.min(records.length-1,page+(d<0?1:-1)));render()}},{passive:true});
 document.querySelector('.tabs').addEventListener('click',e=>{if(e.target.closest('[data-view="gallery"]'))refresh()});new MutationObserver(()=>{records=[];page=0;render();if($('gallery').classList.contains('active'))refresh()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-cloud-role']});render();
 })();
-</script><script src="./v2/parent-overview.js"></script><script src="./v2/review-queue.js"></script><script src="./v2/learning-passport.js"></script><script src="./v2/foundations-week.js"></script><script src="./v2/print-center.js"></script><script src="./v2/language-explorer.js"></script><script src="./v2/portfolio-history.js?v=20261212"></script><script src="./v2/read-only.js"></script></body></html>
+</script><script src="./v2/parent-overview.js"></script><script src="./v2/review-queue.js"></script><script src="./v2/learning-passport.js"></script><script src="./v2/foundations-week.js"></script><script src="./v2/print-center.js"></script><script src="./v2/language-explorer.js"></script><script src="./v2/portfolio-history.js?v=20261212"></script><script src="./v2/read-only.js"></script><script>
+(function(){
+const start='2026-12-17';
+function day(){let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function state(){return window.cloudberryStateApi?.exportState()}
+function save(st){const api=window.cloudberryStateApi;if(!api)return false;api.importState(st);window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(st))}));return true}
+function el(tag,txt){let e=document.createElement(tag);if(txt)e.textContent=txt;return e}
+function math(){
+let panel=document.querySelector('#flowMathLesson');if(!panel||panel.querySelector('#dailyReasoning')||!panel.querySelector('button')||!panel.querySelector('input.textinput'))return;
+let date=day(),title=panel.querySelector('h2')?.textContent||'Math',key=date+'|'+title;
+let seed=Number(date.replaceAll('-','')),boxes=18+seed%13,per=24+seed%9,used=35+seed%21,answer=boxes*per-used;
+let prior=state()?.mathReasoningCredits?.[key];
+let card=el('section');card.id='dailyReasoning';card.className='quizbox';card.style.marginTop='18px';
+card.append(el('h3','⭐ Math puzzle'),el('p','A school receives '+boxes+' boxes of pencils with '+per+' pencils in each box. Students use '+used+' pencils. How many pencils remain?'));
+let label=el('label','Your answer '),input=el('input');input.className='textinput';input.inputMode='numeric';input.value=prior?.answer||'';label.append(input);card.append(label);
+let button=el('button','Check answer');button.type='button';button.className='soft';let msg=el('p',prior?.earned?'⭐ Correct!':'');msg.setAttribute('role','status');card.append(button,msg);
+button.onclick=function(){let v=input.value.trim().replaceAll(',','');if(!/^\d+$/.test(v)){msg.textContent='Enter a whole number.';return}
+let correct=Number(v)===answer,st=state();if(!st){msg.textContent='Unable to save. Please try again.';return}
+st.mathReasoningCredits=st.mathReasoningCredits||{};let old=st.mathReasoningCredits[key]||{};
+st.mathReasoningCredits[key]={date,title,question:boxes+' × '+per+' − '+used,answer:v,correctAnswer:answer,earned:old.earned||correct?1:0,at:new Date().toISOString()};
+save(st);msg.textContent=correct?'⭐ Correct! One credit earned.':'Check the number of pencils in all the boxes, then subtract those used. Try again.'};
+panel.append(card);
+}
+function subject(id,name){
+let panel=document.getElementById(id);if(!panel||!panel.classList.contains('active')||panel.querySelector('.reasoningCheck'))return;
+let intro=panel.querySelector('.assignedSubjectIntro');if(!intro)return;
+let assignment=intro.textContent.trim();let key=day()+'|'+name+'|'+assignment;
+let section=el('section');section.className='quizbox reasoningCheck';section.append(el('h3','🔎 Think it through'));
+section.append(el('p',name==='Science'?'Use today’s lesson to explain a cause and its effect. What evidence or experiment could help you test your explanation?':'Use today’s lesson to describe a real-life situation where the ideas apply. Explain how two people or institutions might respond and why.'));
+let field=el('textarea');field.rows=4;field.style.width='100%';field.placeholder='Explain your reasoning using details from the lesson.';
+field.value=state()?.subjectReasoning?.[key]?.answer||'';section.append(field);
+let btn=el('button','Submit explanation');btn.type='button';btn.className='soft';let msg=el('p');msg.setAttribute('role','status');section.append(btn,msg);
+btn.onclick=()=>{let st=state();if(!field.value.trim()||!st){msg.textContent='Write your explanation first.';return}st.subjectReasoning=st.subjectReasoning||{};st.subjectReasoning[key]={subject:name,date:day(),assignment,answer:field.value.trim(),status:'Awaiting parent review'};save(st);msg.textContent='Saved for Mom to review.'};panel.append(section);
+}
+let pending=false;function refresh(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(day()<start||document.documentElement.dataset.cloudRole==='parent')return;math();subject('science-tab','Science');subject('social-tab','Social Studies')})}
+new MutationObserver(refresh).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});refresh();
+})();
+</script></body></html>
