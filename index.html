@@ -1600,7 +1600,19 @@ field.value=state()?.subjectReasoning?.[key]?.answer||'';section.append(field);
 let btn=el('button','Submit explanation');btn.type='button';btn.className='soft';let msg=el('p');msg.setAttribute('role','status');section.append(btn,msg);
 btn.onclick=()=>{let st=state();if(!field.value.trim()||!st){msg.textContent='Write your explanation first.';return}st.subjectReasoning=st.subjectReasoning||{};st.subjectReasoning[key]={subject:name,date:day(),assignment,answer:field.value.trim(),status:'Awaiting parent review'};save(st);msg.textContent='Saved for Mom to review.'};panel.append(section);
 }
-let pending=false;function refresh(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(day()<start||document.documentElement.dataset.cloudRole==='parent')return;math();subject('science-tab','Science');subject('social-tab','Social Studies')})}
+let pending=false;function parentReport(){
+let mom=document.getElementById('mom');if(!mom||mom.querySelector('#reasoningReport'))return;
+let st=state();if(!st)return;
+let box=el('section');box.id='reasoningReport';box.className='section card';box.append(el('h2','Reasoning and bonus credits'));
+let credits=Object.values(st.mathReasoningCredits||{}).reduce((n,r)=>n+(r.earned||0),0);
+box.append(el('p','Math bonus credits earned: '+credits));
+for(let [key,r] of Object.entries(st.subjectReasoning||{})){
+let row=el('div');row.className='logrow';row.append(el('h3',r.subject+' · '+r.date),el('p',r.answer));
+let select=el('select');for(let [v,t] of [['','Awaiting review'],['2','2 · Clear reasoning and evidence'],['1','1 · Partial reasoning'],['0','0 · Needs revision']]){let o=el('option',t);o.value=v;select.append(o)}select.value=r.score==null?'':String(r.score);
+select.onchange=()=>{let current=state();if(!current)return;current.subjectReasoning[key].score=select.value===''?null:Number(select.value);current.subjectReasoning[key].status=select.value===''?'Awaiting parent review':'Reviewed';save(current)};row.append(select);box.append(row)}
+mom.append(box);
+}
+function refresh(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(day()<start)return;if(document.documentElement.dataset.cloudRole==='parent'){parentReport();return;}math();subject('science-tab','Science');subject('social-tab','Social Studies')})}
 new MutationObserver(refresh).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});refresh();
 })();
 </script></body></html>
