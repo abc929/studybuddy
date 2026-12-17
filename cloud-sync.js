@@ -364,7 +364,9 @@ if (!configured) {
       console.error(error);
       status('Google redirect sign-in failed: ' + (error.code || 'unknown error') + '.');
     });
-    authSdk.onAuthStateChanged(auth, async (user) => {
+    let reconnectNeeded=false,connecting=false,retryNeeded=false;
+    async function connect(user){
+      if(connecting)return;connecting=true;reconnectNeeded=false;
       if (stopListening) stopListening();
       stopListening = null;
       currentUid = user?.uid || null;
@@ -375,6 +377,7 @@ if (!configured) {
       setSignedIn(user);
       setParentAccess(false);
       if (!user) {
+        connecting=false;
         status('Gabriella signs in with her student Google account; Angela uses her separate parent account.');
         return;
       }
@@ -430,7 +433,7 @@ if (!configured) {
             await dbSdk.setDoc(ref, { state: encodeState(mergeStudentData({}, local)), updatedAt: dbSdk.serverTimestamp() });
           } else if (remote && window.cloudberryStateApi?.importState) {
             const merged = mergeStudentData(remote, local);
-            window.cloudberryStateApi.importState(merged);
+            try{window.cloudberryStateApi.importState(merged);}catch(e){console.warn('Local cache unavailable',e);}
             if (JSON.stringify(merged) !== JSON.stringify(remote)) {
               writeChain=writeChain.then(()=>dbSdk.runTransaction(db,async tx=>{
                 if(currentUid!==user.uid||signedInRole!=='student')throw Error('Student session changed');
@@ -448,7 +451,7 @@ if (!configured) {
           const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
           if(st.loginDays?.[day])return;
           st.loginDays={...(st.loginDays||{}),[day]:now.toISOString()};
-          api.importState(st);
+          try{api.importState(st);}catch(e){console.warn('Local attendance cache unavailable',e);}
           window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(api.exportState()))}));
         };
         recordAttendance();
@@ -460,20 +463,24 @@ if (!configured) {
           if (remote && local && JSON.stringify(remote) !== JSON.stringify(local)) {
             const next=mergeStudentData(remote,local);
             for(const field of ['learningPassport','v2Lessons'])next[field]=mergeSubmissions(remote[field],local[field]);
-            window.cloudberryStateApi.importState(next);
+            try{window.cloudberryStateApi.importState(next);}catch(e){console.warn('Local cache unavailable',e);}
           }
-          status('Synced securely · updates appear on your other signed-in device.');
+          if(!retryNeeded)status('Synced securely · updates appear on your other signed-in device.');
         }, (error) => {
           console.error(error);
-          status('Cloud sync paused. Check the Firebase security rules and internet connection.');
+          reconnectNeeded=true;status('Cloud sync interrupted. Reconnecting automatically…');
         });
       } catch (error) {
         console.error(error);
-        status('Cloud connection failed (' + (error.code || error.name || 'unknown') + '): ' + String(error.message || '').slice(0,160) + '. Local saving still works.');
-      }
-    });
-
-    let retryNeeded = false;
+        reconnectNeeded=true;status('Cloud connection interrupted ('+(error.code||error.name||'unknown')+'). Retrying automatically; keep this browser data.');
+      }finally{connecting=false;}
+    }
+    authSdk.onAuthStateChanged(auth,connect);
+    function reconnect(){if(reconnectNeeded&&!connecting&&auth.currentUser&&navigator.onLine)connect(auth.currentUser);}
+    window.addEventListener('online',reconnect);
+    window.addEventListener('pageshow',reconnect);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconnect()});
+    setInterval(reconnect,30000);
     function retryLocalProgress(){
       if (!currentUid || signedInRole !== 'student' || pendingWrites || !retryNeeded) return;
       const snapshot=window.cloudberryStateApi?.exportState?.();
