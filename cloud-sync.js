@@ -285,8 +285,9 @@ if (!configured) {
           }
           verifyCoverage(verified,safe);
           if(pending)throw Error('Server still missing '+pending+' recovery values; backup retained.');
-          if(uid===currentUid&&signedInRole==='student')window.cloudberryStateApi?.importState(mergeStudentData(verified,window.cloudberryStateApi?.exportState()||{}));
-          return {added,conflicts};
+          let localWarning='';
+          if(uid===currentUid&&signedInRole==='student')try{window.cloudberryStateApi?.importState(mergeStudentData(verified,window.cloudberryStateApi?.exportState()||{}));}catch(e){localWarning='Cloud records verified, but this browser could not refresh its local copy: '+String(e.message||e);}
+          return {added,conflicts,localWarning};
         });
         writeChain=operation.catch(()=>{});
         try{return await operation;}finally{pendingWrites--;}
