@@ -903,7 +903,7 @@ function mount(box,readOnly=false){
  var now=selectedDate?new Date(selectedDate+'T12:00:00'):new Date(),date=iso(now),weekend=!isSchool(now),coop=now.getDay()===2&&date>='2027-01-19';
  box.replaceChildren();
  var summary=document.createElement('p');
- summary.innerHTML='<b>'+new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric'}).format(now)+'</b> · Assignments check themselves off when you submit your work. Only The Good and the Beautiful needs a manual check.';
+ summary.innerHTML='<b>'+new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric'}).format(now)+'</b> · Assignments check themselves off when you submit your work. The Good and the Beautiful is the only manual academic check. Medicine is a separate adult-assisted reminder.';
  box.append(summary);
  if(readOnly){const picker=document.createElement('input');picker.type='date';picker.value=date;picker.setAttribute('aria-label','Review school date');picker.onchange=()=>{if(picker.value){selectedDate=picker.value;render();}};const bar=document.createElement('div');bar.className='row';for(const [name,delta] of [['Previous school day',-1],['Today',0],['Next school day',1]]){const b=document.createElement('button');b.type='button';b.className='soft';b.textContent=name;b.onclick=()=>{const d=delta?new Date(now):new Date();if(delta){do{d.setDate(d.getDate()+delta)}while(!isSchool(d));}selectedDate=iso(d);render();};bar.append(b);}box.append(picker,bar);const msg=document.createElement('p');msg.className='tiny muted';msg.textContent=document.documentElement.dataset.parentDataReady!=='yes'?'Sign in and wait for cloud progress before relying on completion status.':date>iso()?'Preview: assignments may advance if current work is completed.':'Read-only school plan using synced progress.';box.append(msg);if(document.documentElement.dataset.parentDataReady!=='yes')return;}
  if(date==='2026-12-03'){
@@ -915,7 +915,7 @@ function mount(box,readOnly=false){
  var lines=[
  ['prayer','🙏','11:00','Prayer and daily goals',null],
  ['breakfast','🍽️','11:15','Breakfast',null],
- ['meds','💊','','AM medicines — mark only after taken',null],
+ ['meds','💊','','AM medicines — check only after an adult gives them',null],
  ['tg','📖','11:35',item('tg',date).title,item('tg',date).url],
  ['bju','📚','12:10',item('bju',date).title,'#bju-tab'],
  ['science','🔬','12:35',['2026-12-04','2026-12-07','2026-12-08','2026-12-09','2026-12-10'].includes(date)?'Science Video Lab · '+['Why trees matter','Runoff and flooding','Habitat loss','Designing a fair test','Measuring and explaining results'][['2026-12-04','2026-12-07','2026-12-08','2026-12-09','2026-12-10'].indexOf(date)]:date==='2026-12-11'?'Science Fair · Review your results':assignedReading(date,'science')?'Science reading · '+assignedReading(date,'science'):'Miacademy Structures of Science · assigned lesson',(['2026-12-04','2026-12-07','2026-12-08','2026-12-09','2026-12-10'].includes(date)||date==='2026-12-11')?'#science-fair':'#science-tab'],
@@ -935,25 +935,26 @@ function mount(box,readOnly=false){
  var completed=0,routine={};try{routine=JSON.parse(localStorage.getItem('cloudberry-routine-'+date)||'{}')}catch(e){}
  routine={...routine,...(window.cloudberryStateApi?.exportState()?.dailyPlanRoutine?.[date]||{})};if(readOnly)routine=window.cloudberryStateApi?.exportState()?.dailyPlanRoutine?.[date]||{};
  var list=document.createElement('div');list.style.cssText='display:grid;gap:9px';
- lines=lines.filter(line=>!['breakfast','meds','lunch','creative'].includes(line[0])||date<'2026-12-17');
+ lines=lines.filter(line=>!['breakfast','lunch','creative'].includes(line[0])||date<'2026-12-17');
  lines.forEach(function(line){
  var id=line[0],r=document.createElement('label');r.className='task';r.style.cssText='display:flex;gap:12px;align-items:center;padding:12px';
  var c=document.createElement('input');c.type='checkbox';c.style.cssText='width:21px;height:21px;flex-shrink:0';
- var isSubject=id==='math'||id==='tg'||id==='bju';const st=window.cloudberryStateApi?.exportState()||{},onDate=t=>typeof t==='string'&&t.slice(0,10)===date;const bju=item('bju',date),mc=st.bjuMultipleChoice?.[bju.story],written=st.bjuAnswers?.[bju.story];const mathSet=st.subjectFlow?.dailyMathSets?.[date+':'+item('math',date).idx];const evidence={math:!!mathSet?.attempts?.some(a=>a.total>=3&&a.correct===a.total)||checked('math',date),bju:onDate(written?.submittedAt)||!!(onDate(mc?.updatedAt)&&mc.questions?.length&&mc.questions.every((q,i)=>mc.answers?.[i]?.checked)),tg:checked('tg',date),v2Civics:!!st.v2Lessons?.['v2Civics:'+date]?.submittedAt,v2Science:!!st.v2Lessons?.['v2Science:'+date]?.submittedAt,passport:onDate(st.learningPassport?.['2026-12-capitol']?.completedAt),language:!!st.v2Lessons?.['language:us-spanish:'+date]?.submittedAt,prayer:!!st.gratitudeHistory?.[date]?.savedAt,enrichment:Object.values(st.watchedMovies||{}).some(m=>onDate(m.watchedAt)),creative:false};c.checked=Object.prototype.hasOwnProperty.call(evidence,id)?evidence[id]:!!routine[id];c.disabled=readOnly||id!=='tg';if(c.checked)completed++;
+ var isSubject=id==='math'||id==='tg'||id==='bju';const st=window.cloudberryStateApi?.exportState()||{},onDate=t=>typeof t==='string'&&t.slice(0,10)===date;const bju=item('bju',date),mc=st.bjuMultipleChoice?.[bju.story],written=st.bjuAnswers?.[bju.story];const mathSet=st.subjectFlow?.dailyMathSets?.[date+':'+item('math',date).idx];const evidence={math:!!mathSet?.attempts?.some(a=>a.total>=3&&a.correct===a.total)||checked('math',date),bju:onDate(written?.submittedAt)||!!(onDate(mc?.updatedAt)&&mc.questions?.length&&mc.questions.every((q,i)=>mc.answers?.[i]?.checked)),tg:checked('tg',date),v2Civics:!!st.v2Lessons?.['v2Civics:'+date]?.submittedAt,v2Science:!!st.v2Lessons?.['v2Science:'+date]?.submittedAt,passport:onDate(st.learningPassport?.['2026-12-capitol']?.completedAt),language:!!st.v2Lessons?.['language:us-spanish:'+date]?.submittedAt,prayer:!!st.gratitudeHistory?.[date]?.savedAt,enrichment:Object.values(st.watchedMovies||{}).some(m=>onDate(m.watchedAt)),creative:false};c.checked=Object.prototype.hasOwnProperty.call(evidence,id)?evidence[id]:!!routine[id];c.disabled=readOnly||!['tg','meds'].includes(id);if(c.checked&&id!=='meds')completed++;
  var label=document.createElement('span');label.style.flex='1';label.style.overflowWrap='anywhere';
  var words=(line[2]?line[2]+' · ':'')+line[1]+' '+line[3]+(id==='math'&&isPractice(item('math',date).idx)?(practicePassed(item('math',date).idx)?' · ✅ Practice passed':' · 🔒 70% required'):'');
  if(line[4]&&!readOnly){
   var a=document.createElement('a');a.textContent=words+' ↗';a.href=line[4].startsWith('#')?line[4]:line[4];if(line[4].startsWith('#')){a.onclick=function(e){e.preventDefault();document.querySelector('.tab[data-view="'+line[4].slice(1)+'"]')?.click();if(id==='science'&&line[4]==='#science-fair')window.cloudberryOpenScienceVideoWeek?.(date);if(id==='branchesWeek')window.cloudberryOpenBranchesWeek?.(date);if(id==='civics'){var sel=document.getElementById('localLesson');if(sel&&sel.value!=='federal'){sel.value='federal';sel.dispatchEvent(new Event('change'));}}requestAnimationFrame(function(){var target=document.getElementById(id==='math'?(date==='2026-11-25'?'singaporeChapterQuiz':'flowMathLesson'):id==='bju'?'bjuReading':id==='tg'?'clockmaker':id==='civics'?'marylandCivics':id==='branchesWeek'?'branchesWeek':id==='passport'?'learningPassport':['v2Civics','v2Science'].includes(id)?id:id==='science'&&line[4]==='#science-fair'?'scienceVideoWeek':line[4].slice(1));target?.scrollIntoView({block:'start',behavior:'smooth'});});};}else{a.target='_blank';a.rel='noopener noreferrer';}label.append(a);
  }else label.textContent=words;
  c.onchange=function(){
-   if(readOnly||id!=='tg'||document.documentElement.dataset.cloudRole!=='student')return;
+   if(readOnly||!['tg','meds'].includes(id)||document.documentElement.dataset.cloudRole!=='student')return;
+   if(id==='meds'&&c.checked&&!window.confirm('Has your adult already given you your morning medicine? Only confirm if they have.')){c.checked=false;return;}
    if(isSubject){var accepted=saveCheck(id,date,c.checked);if(accepted===false){c.checked=false;var reminder=document.getElementById('practiceGateMessage');if(!reminder){reminder=document.createElement('p');reminder.id='practiceGateMessage';reminder.className='notice';box.insertBefore(reminder,list);}reminder.textContent='Math practice is still locked. Complete the in-app assessment and earn at least 70% before checking this lesson finished.';return;}}
    else{routine[id]=c.checked;localStorage.setItem('cloudberry-routine-'+date,JSON.stringify(routine));var api=window.cloudberryStateApi;if(api){var st=api.exportState();st.dailyPlanRoutine=st.dailyPlanRoutine||{};st.dailyPlanRoutine[date]=clone(routine);api.importState(st);window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:clone(api.exportState())}));}}
    render();
  };
  r.append(c,label);list.append(r);
  });
- var count=document.createElement('p');count.className='tiny muted';count.textContent=completed+' of '+lines.length+' finished • A completed lesson advances on the NEXT school day only.';
+ var count=document.createElement('p');count.className='tiny muted';count.textContent=completed+' of '+lines.filter(x=>x[0]!=='meds').length+' finished • A completed lesson advances on the NEXT school day only.';
  box.append(count,list);
  var note=document.createElement('p');note.className='tiny muted';note.textContent='Math and reading advance using submitted work. The Good and the Beautiful advances after your manual check. Weekends do not move the queue.';box.append(note);
 }
@@ -1598,7 +1599,7 @@ let correct=Number(v)===answer,st=state();if(!st){msg.textContent='Unable to sav
 st.mathReasoningCredits=st.mathReasoningCredits||{};let old=st.mathReasoningCredits[key]||{};
 if(old.earned)return;
 st.mathReasoningCredits[key]={date,title,question:question,questionText:question,hint,answer:v,correctAnswer:answer,earned:correct?1:0,attempts:(old.attempts||0)+1,at:new Date().toISOString()};
-save(st);msg.textContent=correct?'⭐ Correct! One bonus credit earned.':hint+' Try again.';if(correct){button.disabled=true;input.disabled=true;}};
+save(st);msg.textContent=correct?'⭐ Correct! One bonus credit earned.':hint+' Try again.';if(correct)window.dispatchEvent(new CustomEvent('cloudberry:celebrate',{detail:{message:'Amazing work! You earned an extra credit!',bonus:true}}));if(correct){button.disabled=true;input.disabled=true;}};
 panel.append(card);
 }
 function subject(id,name){
@@ -1613,11 +1614,11 @@ let btn=el('button','Submit explanation');btn.type='button';btn.className='soft'
 btn.onclick=()=>{let st=state();if(!field.value.trim()||!st){msg.textContent='Write your explanation first.';return}st.subjectReasoning=st.subjectReasoning||{};st.subjectReasoning[key]={subject:name,date:day(),assignment,answer:field.value.trim(),status:'Awaiting parent review'};save(st);msg.textContent='Saved for Mom to review.'};panel.append(section);
 }
 let pending=false;function parentReport(){
-let mom=document.getElementById('mom');if(!mom||mom.querySelector('#reasoningReport'))return;
+let mom=document.getElementById('mom');if(!mom)return;const existing=mom.querySelector('#reasoningReport');if(existing){const count=existing.querySelector('[data-bonus-total]');const total=Object.values(state()?.mathReasoningCredits||{}).reduce((n,r)=>n+(r.earned||0),0);if(count&&count.textContent!=='Math bonus credits earned: '+total)count.textContent='Math bonus credits earned: '+total;return;}
 let st=state();if(!st)return;
 let box=el('section');box.id='reasoningReport';box.className='section card';box.append(el('h2','Reasoning and bonus credits'));
 let credits=Object.values(st.mathReasoningCredits||{}).reduce((n,r)=>n+(r.earned||0),0);
-box.append(el('p','Math bonus credits earned: '+credits));
+const creditLine=el('p','Math bonus credits earned: '+credits);creditLine.dataset.bonusTotal='yes';box.append(creditLine);
 for(let [key,r] of Object.entries(st.subjectReasoning||{})){
 let row=el('div');row.className='logrow';row.append(el('h3',r.subject+' · '+r.date),el('p',r.answer));
 let select=el('select');for(let [v,t] of [['','Awaiting review'],['2','2 · Clear reasoning and evidence'],['1','1 · Partial reasoning'],['0','0 · Needs revision']]){let o=el('option',t);o.value=v;select.append(o)}select.value=r.score==null?'':String(r.score);
@@ -1627,4 +1628,36 @@ mom.append(box);
 function refresh(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(day()<start)return;if(document.documentElement.dataset.cloudRole==='parent'){parentReport();return;}math();subject('science-tab','Science');subject('social-tab','Social Studies')})}
 new MutationObserver(refresh).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});refresh();
 })();
-</script></body></html>
+</script>
+<style>
+#cloudberryBuddy{position:fixed;z-index:90;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;gap:8px;max-width:min(340px,calc(100vw - 24px));pointer-events:none}
+#cloudberryBuddy[hidden]{display:none!important}
+#cloudberryBuddy .berry-face{flex:0 0 66px;filter:drop-shadow(0 3px 5px #6c436342)}
+#cloudberryBuddy .berry-message{pointer-events:auto;background:#fff8ed;color:#432744;border:2px solid #dc8b53;border-radius:18px;padding:10px 32px 10px 12px;box-shadow:0 4px 16px #43274424;position:relative;font-size:14px;line-height:1.4}
+#cloudberryBuddy .berry-dismiss{position:absolute;top:3px;right:3px;background:transparent;border:0;padding:4px 8px;color:#432744;font-size:18px;cursor:pointer}
+#cloudberryBurst{position:fixed;inset:0;z-index:89;pointer-events:none;overflow:hidden}
+#cloudberryBurst i{position:absolute;left:50%;top:50%;width:9px;height:13px;border-radius:3px;background:var(--c);animation:berry-pop 1.05s ease-out forwards}
+@keyframes berry-pop{0%{transform:translate(-50%,-50%) scale(.5);opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+@media(prefers-reduced-motion:reduce){#cloudberryBurst{display:none}}
+</style>
+<script>
+(function(){
+ const root=document.documentElement,student=()=>root.dataset.cloudRole==='student';
+ const date=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const get=()=>window.cloudberryStateApi?.exportState()||{};
+ const make=(t,v)=>{let n=document.createElement(t);if(v!==undefined)n.textContent=v;return n};
+ const buddy=make('aside');buddy.id='cloudberryBuddy';buddy.hidden=true;
+ const face=make('div');face.className='berry-face';face.innerHTML='<svg viewBox="0 0 78 84" width="66" height="72" aria-hidden="true"><path d="M39 23C28 8 16 13 15 19C25 22 32 28 39 28C49 17 59 20 64 14C53 8 45 12 39 23Z" fill="#538961"/><g fill="#ffc05a" stroke="#a95e3f" stroke-width="1.6"><circle cx="29" cy="32" r="14"/><circle cx="48" cy="32" r="14"/><circle cx="19" cy="48" r="14"/><circle cx="39" cy="47" r="16"/><circle cx="59" cy="48" r="14"/><circle cx="30" cy="65" r="14"/><circle cx="48" cy="65" r="14"/></g><circle cx="30" cy="47" r="3" fill="#432744"/><circle cx="48" cy="47" r="3" fill="#432744"/><path d="M34 54Q39 60 44 54" stroke="#432744" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="24" cy="54" r="4" fill="#ef967e"/><circle cx="54" cy="54" r="4" fill="#ef967e"/></svg>';
+ const bubble=make('div');bubble.className='berry-message';const msg=make('span');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');const close=make('button','×');close.type='button';close.className='berry-dismiss';close.setAttribute('aria-label','Dismiss Cloudberry message');close.onclick=()=>{buddy.hidden=true;clearTimeout(timer)};bubble.append(make('strong','Cloudberry says… '),msg,close);buddy.append(face,bubble);document.body.append(buddy);
+ let timer,lastDay='',baseline=null,lastNotice=0,medReminderDay='',medFollowupDay='';
+ function say(message,burst=false){if(!student())return;clearTimeout(timer);msg.textContent=message;buddy.hidden=false;lastNotice=Date.now();timer=setTimeout(()=>buddy.hidden=true,8500);if(!burst||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.getElementById('cloudberryBurst')?.remove();const layer=make('div');layer.id='cloudberryBurst';layer.setAttribute('aria-hidden','true');for(let j=0;j<32;j++){const p=make('i'),a=j*Math.PI*2/32,d=90+Math.random()*160;p.style.setProperty('--x',Math.round(Math.cos(a)*d)+'px');p.style.setProperty('--y',Math.round(Math.sin(a)*d)+'px');p.style.setProperty('--r',(j*37)+'deg');p.style.setProperty('--c',['#f5a33b','#e48cb0','#74b39a','#8f78d2','#ffd65b'][j%5]);layer.append(p)}document.body.append(layer);setTimeout(()=>layer.remove(),1200);}
+ function snapshot(){const s=get(),d=date(),keys=new Set();const dated=t=>typeof t==='string'&&t.slice(0,10)===d;for(const [k,v] of Object.entries(s.subjectFlow?.dailyMathSets||{}))if(k.startsWith(d+':')&&v.attempts?.some(a=>a.total>=3&&a.correct===a.total))keys.add('Math');for(const v of Object.values(s.bjuAnswers||{}))if(dated(v.submittedAt))keys.add('Reading');for(const v of Object.values(s.bjuMultipleChoice||{}))if(dated(v.updatedAt)&&v.questions?.length&&v.questions.every((q,i)=>v.answers?.[i]?.checked))keys.add('Reading');for(const [k,v] of Object.entries(s.v2Lessons||{}))if(k.endsWith(':'+d)&&v.submittedAt)keys.add(k.startsWith('v2Science:')?'Science':k.startsWith('v2Civics:')?'Social Studies':k.startsWith('language:')?'Language Explorer':k);if(Object.values(s.subjectFlow?.done?.tg||{}).includes(d))keys.add('Language Arts');if(s.gratitudeHistory?.[d]?.savedAt)keys.add('Gratitude');if(Object.values(s.learningPassport||{}).some(v=>dated(v.completedAt)))keys.add('Field Trip');if(Object.values(s.watchedMovies||{}).some(v=>dated(v.watchedAt)))keys.add('Movie');return keys;}
+ function ready(){if(!student()){buddy.hidden=true;baseline=null;return false;}const d=date();if(d!==lastDay||!baseline){lastDay=d;baseline=snapshot();}return true;}
+ function medication(){if(!ready())return;const d=date(),now=new Date(),weekday=now.getDay(),h=now.getHours();if(weekday===0||weekday===6||h<8||h>=15||get().dailyPlanRoutine?.[d]?.meds)return;if(Date.now()-lastNotice<12000)return;if(medReminderDay!==d){medReminderDay=d;say('Did you take your AM meds yet? Ask your grown-up to help. Only check it after they give them to you.');}else if(h>=12&&medFollowupDay!==d){medFollowupDay=d;say('Quick check: have you had your morning medicine with your grown-up?');}}
+ window.addEventListener('cloudberry:save',()=>{if(!ready())return;const now=snapshot(),added=[...now].filter(k=>!baseline.has(k));baseline=now;if(!added.length)return;const plan=document.getElementById('lessonPlanToday');const rows=[...(plan?.querySelectorAll('label.task')||[])].filter(r=>!r.textContent.includes('AM medicines'));const remaining=rows.filter(r=>!r.querySelector('input')?.checked).length;let words=remaining===0&&rows.length?'You did it! All your schoolwork is finished!':remaining===1?'Almost done! Just one more activity.':'Great job finishing '+added.join(' and ')+'! Keep it up!';say(words,true);});
+ window.addEventListener('cloudberry:celebrate',e=>say(e.detail?.message||'Great job!',true));
+ new MutationObserver(()=>{if(ready())setTimeout(medication,1500);}).observe(root,{attributes:true,attributeFilter:['data-cloud-role']});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){ready();medication();}});setInterval(medication,60000);ready();setTimeout(medication,1800);
+})();
+</script>
+</body></html>
