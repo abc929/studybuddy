@@ -28,15 +28,15 @@ style.textContent=`
 `;
 document.head.append(style);
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;}
-function dayOf(value){if(!value)return'';const s=String(value);if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const d=new Date(value);return Number.isFinite(d.getTime())?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'';}
+function dayOf(value){if(!value)return'';const s=String(value);if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(value);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';}
 function prettyDay(iso){if(!iso)return'Undated';return new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
-function prettyTime(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):prettyDay(dayOf(value));}
+function prettyTime(value){if(/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return prettyDay(value);const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):prettyDay(dayOf(value));}
 function text(v){if(v==null)return'';if(typeof v==='string'||typeof v==='number'||typeof v==='boolean')return String(v);if(Array.isArray(v))return v.map(text).join(' • ');return Object.entries(v).map(([k,x])=>k+': '+text(x)).join(' • ');}
 function score(record){for(const key of ['pct','score','percent','percentage']){const n=Number(record?.[key]);if(record?.[key]!=null&&Number.isFinite(n)&&n>=0&&n<=100)return n;}return null;}
 function subjectFor(label,explicit){const s=String(explicit||label||'').toLowerCase();if(/government|social stud|history|geography|civics/.test(s))return'Social Studies';if(/science|watershed|experiment/.test(s))return'Science';if(/math|singapore|chapter\s*[1-9]|multiples|factors|addition|subtraction|fractions|division|place value/.test(s))return'Math';if(/tgatb|good and beautiful|language arts|writing|grammar|spelling/.test(s))return'Language Arts';if(/bju|reading|book|story|comprehension|literature/.test(s))return'BJU Reading';return'Other';}
 function buildData(s){
  const records=[];
- const add=(r)=>{const date=dayOf(r.at||r.date||r.submittedAt);records.push({...r,date,details:r.details||[]});};
+ const add=(r)=>{const date=dayOf(r.date||r.at||r.submittedAt);records.push({...r,date,details:r.details||[]});};
  const flow=s.subjectFlow||{},done=flow.done||{},api=window.CloudberryFlow||{},mathSteps=api.mathSteps||[],bjuSteps=api.bjuSteps||[];
  for(const sub of ['math','tg','bju'])for(const [step,when] of Object.entries(done[sub]||{})){
   const i=Number(step),name=sub==='math'?(mathSteps[i]?mathSteps[i][0]+' · '+mathSteps[i][1]:'Math step '+(i+1)):sub==='tg'?'The Good and the Beautiful · Lesson '+(13+i):bjuSteps[i]?.[0]||'BJU reading '+(i+1);
