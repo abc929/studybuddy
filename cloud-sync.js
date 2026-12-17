@@ -347,7 +347,7 @@ if (!configured) {
             if (JSON.stringify(merged) !== JSON.stringify(remote)) {
               writeChain=writeChain.then(()=>dbSdk.setDoc(ref,{
                 state:merged,updatedAt:dbSdk.serverTimestamp()
-              })).catch(error=>{console.error(error);status('Older schoolwork is still on this device but could not upload yet.');});
+              })).catch(error=>{console.error(error);retryNeeded=true;status('Older schoolwork is still on this device; automatic retry pending ('+(error.code||error.message)+').');});
             }
           }
         }
@@ -383,9 +383,19 @@ if (!configured) {
       }
     });
 
+    let retryNeeded = false;
+    function retryLocalProgress(){
+      if (!currentUid || signedInRole !== 'student' || pendingWrites || !retryNeeded) return;
+      const snapshot=window.cloudberryStateApi?.exportState?.();
+      if(snapshot)window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:snapshot}));
+    }
+    window.addEventListener('online',retryLocalProgress);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryLocalProgress()});
+    setInterval(retryLocalProgress,60000);
     window.addEventListener('cloudberry:save', (event) => {
       // Only the signed-in STUDENT can write the Gabriella document. Tab visibility is not an authorization signal.
       if (!currentUid || signedInRole !== 'student' || !event.detail) return;
+      retryNeeded = true;
       const uid = currentUid;
       const ref = dbSdk.doc(db, 'classrooms', 'cloudberry', 'students', 'gabriella');
       const snapshot = JSON.parse(JSON.stringify(event.detail));
@@ -409,10 +419,10 @@ if (!configured) {
           tx.set(ref,{state:next,updatedAt:dbSdk.serverTimestamp()});
         });
       }).then(() => {
-        if (currentUid === uid) status('Saved securely · updates appear on your other signed-in device.');
+        if (currentUid === uid && signedInRole==='student') { retryNeeded=false; status('Saved securely · updates appear on your other signed-in device.'); }
       }).catch((error) => {
         console.error(error);
-        if (currentUid === uid) status('Cloud save failed. Your progress is still saved on this device.');
+        if (currentUid === uid) { retryNeeded=true; status('Cloud save failed ('+(error.code||error.message||'unknown')+'). Local progress retained; automatic retry pending.'); }
       }).finally(() => { pendingWrites--; });
     });
   } catch (error) {
