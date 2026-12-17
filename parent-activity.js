@@ -56,6 +56,11 @@ function buildData(s){
  for(const [step,w] of Object.entries(s.mathVideosWatched||{}))if(w?.at)add({at:w.at,subject:'Math',kind:'🎬 Math refresher watched',title:w.lesson||'Math video · Step '+(Number(step)+1),summary:'Video completion recorded.'});
  for(const [key,v] of Object.entries(flow.dailyMathSets||{})){const a=v.attempts?.slice(-1)[0];if(a&&a.total)add({at:a.at,subject:'Math',kind:'Daily skill grade',title:mathSteps[Number(key.split(':')[1])]?.join(' · ')||'Daily math',grade:Math.round(a.correct/a.total*100),summary:a.correct+'/'+a.total+' correct',details:(a.answers||[]).map(x=>[x.question,'Answer: '+x.studentAnswer+' · Expected: '+x.correctAnswer]).concat(a.scratch?[['Scratch work',a.scratch]]:[])});}
  const gratitude=s.gratitudeHistory||{},plain=s.gratitude||{};for(const date of new Set([...Object.keys(gratitude),...Object.keys(plain)])){const r=gratitude[date]||{},body=r.text||plain[date];if(body)add({date,subject:'Other',kind:'💗 Gratitude journal',title:'Gabriella’s gratitude',summary:body,details:r.prayer?[['Prayer she read',r.prayer]]:[]});}
+ for(const [key,v] of Object.entries(s.v2Lessons||{})){if(!v?.submittedAt)continue;const sub=key.startsWith('v2Science:')?'Science':key.startsWith('v2Civics:')?'Social Studies':key.startsWith('language:')?'Language Arts':'Other';add({at:v.submittedAt,date:key.slice(-10),subject:sub,kind:'Submitted lesson',title:v.title||v.language||key,grade:score(v),summary:v.writtenRubric?.status||'Submitted',details:[...(v.questions||[]).map((q,i)=>[q,v.answers?.[i]||'']),...(v.reflection?[['Written answer',v.reflection]]:[]),...(v.writtenRubric?[['Written rubric',v.writtenRubric.score??'Unscored']]:[])]});}
+ for(const [title,v] of Object.entries(s.bjuMultipleChoice||{})){if(!v?.updatedAt||!v.questions?.length)continue;const complete=v.questions.every((q,i)=>v.answers?.[i]?.checked);add({at:v.updatedAt,subject:'BJU Reading',kind:complete?'BJU knowledge check':'BJU draft',title,grade:complete?Math.round(v.questions.filter((q,i)=>v.answers?.[i]?.first===q.correct).length/v.questions.length*100):null,details:v.questions.map((q,i)=>[q.question,q.choices?.[v.answers?.[i]?.selected]||'Not answered'])});}
+ for(const [key,v] of Object.entries(s.mathReasoningCredits||{}))if(v?.at)add({at:v.at,subject:'Math',kind:'Math challenge',title:v.title||key,summary:v.earned?'Extra credit earned':'Attempt recorded',details:[['Question',v.question],['Answer',v.answer]]});
+ for(const [key,v] of Object.entries(s.learningPassport||{}))if(v?.completedAt)add({at:v.completedAt,subject:'Social Studies',kind:'Field trip',title:v.title||key,details:(v.questions||[]).map((q,i)=>[q,v.responses?.[i]||''])});
+ for(const [date,v] of Object.entries(s.dailyPlanRoutine||{}))for(const [id,done] of Object.entries(v||{}))if(done&&['science','enrichment','civics','branchesWeek','bju','tg'].includes(id))add({date,subject:id==='science'?'Science':['enrichment','civics','branchesWeek'].includes(id)?'Social Studies':id==='bju'?'BJU Reading':'Language Arts',kind:'Historical checklist',title:id,summary:'Self-reported completion, not a graded submission'});
  return records.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||new Date(b.at||b.date||0)-new Date(a.at||a.date||0));
 }
 const VIDEO_MAP={
@@ -81,7 +86,7 @@ function render(){
  if(document.documentElement.dataset.cloudRole!=='parent'){panel.append(el('p','Sign in with the parent Google account to view Gabriella’s synced records.','notice'));return;}
  if(document.documentElement.dataset.parentDataReady!=='yes'){panel.append(el('p','Connecting to Gabriella’s cloud schoolwork…','notice'));return;}
  const state=window.cloudberryStateApi?.exportState?.()||{},all=buildData(state),records=all.filter(r=>(!rangeStart||r.date>=rangeStart)&&(!rangeEnd||r.date<=rangeEnd));
- const tabs=el('div',undefined,'pd-switch');tabs.setAttribute('role','tablist');for(const [key,label] of [['dashboard','Dashboard'],['work','Schoolwork']]){const b=el('button',label);b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(mode===key));b.onclick=()=>{mode=key;page=0;const u=new URL(location.href);u.searchParams.set('parent',key);history.replaceState(null,'',u);render();window.scrollTo({top:0,behavior:'instant'});};tabs.append(b)}panel.append(tabs);
+ const tabs=el('div',undefined,'pd-switch');tabs.setAttribute('role','tablist');for(const [key,label] of [['dashboard','Dashboard'],['work','Schoolwork']]){const b=el('button',label);b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(mode===key));b.onclick=()=>{mode=key;page=0;const u=new URL(location.href);u.searchParams.set('parent',key);history.replaceState(null,'',u);render();window.scrollTo({top:0,behavior:'instant'});};tabs.append(b)}panel.append(tabs);const recovery=all.filter(r=>r.date>='2026-12-05'&&r.date<='2026-12-17');const diagnostic=el('section',undefined,'pd-section');diagnostic.append(el('h3','December 5–17 · saved work check'),el('p',recovery.length+' evidence entries on '+new Set(recovery.map(r=>r.date)).size+' dates in the currently synced record. Entries can include attempts and drafts.'));const open=el('button','Show December 5–17 schoolwork','soft');open.type='button';open.onclick=()=>{mode='work';rangeStart='2026-12-05';rangeEnd='2026-12-17';subjectFilter='All subjects';page=0;render()};diagnostic.append(open);panel.append(diagnostic);
  if(mode==='dashboard'){
  
  const week=el('section',undefined,'pd-weekcard');week.append(el('h3','Weekly overview'));
@@ -101,10 +106,10 @@ function render(){
  ['Attendance',attended],
  ['Math',d=>done('math',d),mathScore],
  ['TGATB',d=>done('tg',d),d=>scored('Language Arts',d)],
- ['BJU reading',d=>done('bju',d)],
+ ['BJU reading',d=>done('bju',d)||all.some(x=>x.date===d&&x.subject==='BJU Reading'&&['📚 BJU submitted answers','BJU knowledge check'].includes(x.kind))],
  ['BJU questions',d=>all.some(x=>x.date===d&&x.kind==='📚 BJU submitted answers'),d=>scored('BJU Reading',d)],
- ['Science',d=>!!routine[d]?.science||all.some(x=>x.date===d&&x.subject==='Science'&&x.grade!=null),d=>scored('Science',d)],
- ['History',d=>!!routine[d]?.enrichment||all.some(x=>x.date===d&&x.subject==='Social Studies'&&x.grade!=null),d=>scored('Social Studies',d)],
+ ['Science',d=>!!routine[d]?.science||!!state.v2Lessons?.['v2Science:'+d]?.submittedAt||all.some(x=>x.date===d&&x.subject==='Science'&&x.grade!=null),d=>scored('Science',d)],
+ ['Social Studies',d=>!!routine[d]?.enrichment||!!state.v2Lessons?.['v2Civics:'+d]?.submittedAt||all.some(x=>x.date===d&&x.subject==='Social Studies'&&x.grade!=null),d=>scored('Social Studies',d)],
  ['Independent reading',d=>(state.readingLog||[]).some(x=>x.date===d&&x.source==='Independent reading')],
  ['Gratitude',d=>!!(state.gratitudeHistory?.[d]?.text||state.gratitude?.[d])],
  ['Prayer',d=>!!routine[d]?.prayer]
