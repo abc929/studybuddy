@@ -261,7 +261,30 @@ if (!configured) {
             if(added)tx.set(ref,{state:encodeState(next),updatedAt:dbSdk.serverTimestamp()});
           });
           const verified=decodeState((await dbSdk.getDocFromServer(ref)).data()?.state||{});
-          for(const [path,value] of expected){const actual=path.reduce((v,k)=>v?.[k],verified);if(canonical(actual)!==canonical(value))throw Error('Server verification did not match; preserve backup');}
+          // Verify all intended additions, including records already present on a retry.
+          // Map supersets and history reordering are harmless; ordered answer arrays must match.
+          function contains(actual,wanted,path=[]){
+            if(Array.isArray(wanted)){
+              if(!Array.isArray(actual))return false;
+              if(['history','attempts','grades','chapterAssessments','readingLog','readingGrades','libraryBooks','sessions'].includes(path.at(-1))){
+                const have=new Set(actual.map(canonical));return wanted.every(v=>have.has(canonical(v)));
+              }
+              return actual.length===wanted.length&&wanted.every((v,i)=>contains(actual[i],v,path.concat(String(i))));
+            }
+            if(plain(wanted))return plain(actual)&&Object.keys(wanted).every(k=>Object.prototype.hasOwnProperty.call(actual,k)&&contains(actual[k],wanted[k],path.concat(k)));
+            return canonical(actual)===canonical(wanted);
+          }
+          const missing=expected.filter(([path,value])=>!contains(path.reduce((v,k)=>v?.[k],verified),value,path));
+          if(missing.length)throw Error('Server verification mismatch in '+missing.map(([path])=>path[0]||'state').filter((x,i,a)=>a.indexOf(x)===i).join(', ')+': '+missing.length+' intended additions not verified. Backup retained.');
+          // A repeat merge with no additions is verified only after comparing against current server state.
+          let pending=0;
+          function verifyCoverage(actual,wanted,path=[]){
+            if(actual===undefined){pending++;return;}
+            if(plain(wanted)&&plain(actual)){for(const [k,v] of Object.entries(wanted))if(!['__proto__','constructor','prototype'].includes(k))verifyCoverage(actual[k],v,path.concat(k));}
+            else if(Array.isArray(wanted)&&Array.isArray(actual)&&['history','attempts','grades','chapterAssessments','readingLog','readingGrades','libraryBooks','sessions'].includes(path.at(-1))&&!contains(actual,wanted,path))pending++;
+          }
+          verifyCoverage(verified,safe);
+          if(pending)throw Error('Server still missing '+pending+' recovery values; backup retained.');
           if(uid===currentUid&&signedInRole==='student')window.cloudberryStateApi?.importState(mergeStudentData(verified,window.cloudberryStateApi?.exportState()||{}));
           return {added,conflicts};
         });
@@ -408,8 +431,11 @@ if (!configured) {
             const merged = mergeStudentData(remote, local);
             window.cloudberryStateApi.importState(merged);
             if (JSON.stringify(merged) !== JSON.stringify(remote)) {
-              writeChain=writeChain.then(()=>dbSdk.setDoc(ref,{
-                state:encodeState(merged),updatedAt:dbSdk.serverTimestamp()
+              writeChain=writeChain.then(()=>dbSdk.runTransaction(db,async tx=>{
+                if(currentUid!==user.uid||signedInRole!=='student')throw Error('Student session changed');
+                const latest=await tx.get(ref);
+                const next=mergeStudentData(decodeState(latest.data()?.state||{}),merged);
+                tx.set(ref,{state:encodeState(next),updatedAt:dbSdk.serverTimestamp()});
               })).catch(error=>{console.error(error);retryNeeded=true;status('Older schoolwork is still on this device; automatic retry pending ('+(error.code||error.message)+').');});
             }
           }
