@@ -52,7 +52,17 @@ document.addEventListener('DOMContentLoaded',()=>{
  };
  clean();
 });
-</script><style>.tab[hidden], .view[hidden]{display:none!important}</style><style>#chapter3lesson5{display:none!important}html[data-review-day="2026-11-25"] #math #flowMathLesson,html[data-review-day="2026-11-25"] #math #dailyMath,html[data-review-day="2026-11-25"] #math #chapter2Estimation,html[data-review-day="2026-11-25"] #math #mathAnticsFeatured,html[data-review-day="2026-11-25"] #math #commonMultiplesLesson{display:none!important}</style><script> {const d=new Date();document.documentElement.dataset.reviewDay=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");} </script></head>
+</script><style>.tab[hidden], .view[hidden]{display:none!important}</style><style>#chapter3lesson5{display:none!important}html[data-review-day="2026-11-25"] #math #flowMathLesson,html[data-review-day="2026-11-25"] #math #dailyMath,html[data-review-day="2026-11-25"] #math #chapter2Estimation,html[data-review-day="2026-11-25"] #math #mathAnticsFeatured,html[data-review-day="2026-11-25"] #math #commonMultiplesLesson{display:none!important}</style><script> {const d=new Date();document.documentElement.dataset.reviewDay=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");} </script><style>
+html.christmas-week{--ink:#254a37;--muted:#52665a;--blue:#9d2638;--blue2:#fff1ef;--green:#286344;--mint:#edf7ed;--gold:#d8a640;--line:#e3d7ba}
+html.christmas-week body{background:linear-gradient(145deg,#fff9e8,#e9f5e9 52%,#fff0ee)!important}
+html.christmas-week .card{border-color:#dcc99a}
+html.christmas-week .brand .berry{background:#dcebdc}
+html.christmas-week .tab.active{color:#a12738;border-color:#a12738}
+html.christmas-week #today .hello{background:linear-gradient(135deg,#fff4d8,#e5f1e3)!important}
+html.christmas-week .brand:after{content:' 🎄';font-size:1.1em}
+</style><script>
+(function(){function seasonal(){const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());document.documentElement.classList.toggle('christmas-week',d>='2026-12-21'&&d<='2026-12-27');}seasonal();document.addEventListener('visibilitychange',seasonal);setInterval(seasonal,60000);})();
+</script></head>
 <body><div style="padding:6px;text-align:center">Cloudberry V2 · <a href="./v1.html">Open V1 fallback</a></div><div class="wrap">
 <header class="top"><div class="brand"><span class="berry">🫐</span><span>Cloudberry Study Buddy</span></div><span class="saved" id="saveState">Saved on this device</span></header>
 <section class="cloud-panel" aria-label="Private progress sync"><div class="row"><div><b>🔒 Private progress sync</b> <span class="cloud-account" id="cloudAccount"></span></div><div class="cloud-buttons"><button class="soft" id="cloudSignIn" type="button">Connect with Google</button><button class="soft" id="cloudSignOut" type="button" hidden>Sign out</button></div></div><p class="cloud-status" id="cloudStatus" aria-live="polite">Checking cloud setup…</p><p class="tiny muted">Gabriella signs in with her student Google account. Angela uses her separate parent Google account. Cloud access requires account-role setup.</p></section>
@@ -503,7 +513,7 @@ document.getElementById('gradeSpeech').onclick=()=>{if(!build())return;const che
  }
 })();
 </script>
-</main><footer class="footer">A calm homeschool helper for Cloudberry Academy · You can learn at your own pace. · Version 2026.12.17-Stable1</footer></div><div class="toast" id="toast"></div>
+</main><footer class="footer">A calm homeschool helper for Cloudberry Academy · You can learn at your own pace. · Version 2026.12.17-Compact1</footer></div><div class="toast" id="toast"></div>
 <script>
 (()=>{'use strict';
 const KEY='cloudberry-companion-v2';const subjects=[['Math','🔢','Singapore Dimensions Math 4A · Chapter 3, Lesson 5 · Common factors'],['Reading','📚','BJU Reading 5 · 20 minutes'],['Writing','✍️','The Good and the Beautiful Grade 5'],['Science','🔬','Miacademy · Structures of Science'],['Social studies','🌎','Miacademy · U.S. geography and communities'],['Life skills & PE','🌿','Movement, practical skills, and creative choice']];
@@ -695,7 +705,7 @@ render();loadSnapshot();
    if(todayTab)todayTab.textContent='🏠 Today';
  }
 })();
-</script><script type="module" src="./cloud-sync.js?v=20261217-stable1"></script><script>
+</script><script type="module" src="./cloud-sync.js?v=20261217-compact1"></script><script>
 (function(){
 const date=document.getElementById('cloudberryTodayDate'),event=document.getElementById('cloudberryTodayOccasion');
 function nth(y,m,w,n){return 1+(w-new Date(y,m,1).getDay()+7)%7+7*(n-1)}
@@ -735,7 +745,7 @@ const explain={
 '12-16':['Chocolate comes from cacao seeds. The seeds are fermented, dried and roasted before being made into chocolate.']
 };
 const mini=explain[(m+1)+'-'+day];if(mini){const fact=document.createElement('p');fact.style.cssText='font-size:0.95rem;line-height:1.55;font-weight:500;margin:10px auto;max-width:650px';fact.textContent=mini[0];event.insertBefore(fact,challenge);if(mini[2]){const link=document.createElement('a');link.href=mini[2];link.target='_blank';link.rel='noopener noreferrer';link.textContent=mini[1]+' ↗';event.append(link);}}
-if(monthLabel&&monthLabel!==h){const detail=document.createElement('small');detail.textContent=monthLabel;event.append(detail);}
+if(monthLabel&&monthLabel!==h&&monthLabel!=='Christmas season'){const detail=document.createElement('small');detail.style.display='block';detail.style.marginTop='8px';detail.textContent=monthLabel;event.append(detail);}
 
 }
 update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
