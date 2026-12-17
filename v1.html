@@ -516,12 +516,12 @@ const qbank={
 'Writing with evidence':[{q:'Finish the sentence starter: “I think ___ because the text says ___.”',a:'because',hint:'Make a claim, then connect it to a detail in the reading.',level:1}],
 'Science: structure & function':[{q:'In science, what does function mean?',a:'job',hint:'Think about what a part does or how it helps.',level:1},{q:'A bird has a hooked beak. What might that shape help it do?',a:'food',hint:'Connect the beak’s shape to how the bird gets food.',level:2}],
 'Social studies: maps & communities':[{q:'What does a map key explain?',a:'symbols',hint:'Look for the box that tells what map marks mean.',level:1},{q:'Which direction is opposite east?',a:'west',hint:'Use the compass rose.',level:2}]};
-let state=load();let current=null;let hints=0;let chosenConfidence=2;window.cloudberryStateApi={exportState:()=>state,importState(data){state=normalizeDailyTasks({...blank(),...data});localStorage.setItem(KEY,JSON.stringify(state));render();window.dispatchEvent(new Event('cloudberry:remote-update'))}};
+let state=load();let current=null;let hints=0;let chosenConfidence=2;window.cloudberryStateApi={exportState:()=>state,importState(data){state=normalizeDailyTasks({...blank(),...data});try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){console.warn('Local cache unavailable',e);}render();window.dispatchEvent(new Event('cloudberry:remote-update'))}};
 function taskDate(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function normalizeDailyTasks(data){data.taskDates=data.taskDates||{};const key=taskDate();data.tasks={...(data.taskDates[key]||{})};data.day=key;return data}
 function blank(){return{bjuAnswers:{},tasks:{},taskDates:{},sessions:[],model:{},stars:0,day:taskDate(),days:[]}}
 function load(){try{return normalizeDailyTasks({...blank(),...JSON.parse(localStorage.getItem(KEY)||'{}')})}catch{return blank()}}
-function save(){state.day=taskDate();state.taskDates=state.taskDates||{};state.taskDates[state.day]={...state.tasks};localStorage.setItem(KEY,JSON.stringify(state));document.getElementById('saveState').textContent='Saved on this device';window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(state))}));render()}
+function save(){state.day=taskDate();state.taskDates=state.taskDates||{};state.taskDates[state.day]={...state.tasks};try{localStorage.setItem(KEY,JSON.stringify(state));document.getElementById('saveState').textContent='Saved on this device';}catch(e){document.getElementById('saveState').textContent='Local storage full · cloud save pending';}window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(state))}));render()}
 function toast(s){let x=document.getElementById('toast');x.textContent=s;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),2400)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function prob(skill){let m=state.model[skill]||{w:[0,0,0],b:-.35,n:0};let z=m.b+(m.w[0]*(m.correct||0))+(m.w[1]*(m.independent||0))+(m.w[2]*(m.confidence||0));return 1/(1+Math.exp(-z))}
@@ -695,7 +695,7 @@ render();loadSnapshot();
    if(todayTab)todayTab.textContent='🏠 Today';
  }
 })();
-</script><script type="module" src="./cloud-sync.js?v=20261217-quota3"></script><script>
+</script><script type="module" src="./cloud-sync.js?v=20261217-stable1"></script><script>
 (function(){
 const date=document.getElementById('cloudberryTodayDate'),event=document.getElementById('cloudberryTodayOccasion');
 function nth(y,m,w,n){return 1+(w-new Date(y,m,1).getDay()+7)%7+7*(n-1)}
