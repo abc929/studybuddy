@@ -178,7 +178,7 @@ if (!configured) {
         combined[key]={...(local?.[key]||{}),...(remote?.[key]||{})};
       }
       for(const field of ['dailyPlanRoutine','dailyPlanChecks','taskDates']){combined[field]={};for(const day of new Set([...Object.keys(remote?.[field]||{}),...Object.keys(local?.[field]||{})]))combined[field][day]={...(remote?.[field]?.[day]||{}),...(local?.[field]?.[day]||{})};}
-      for(const field of ['mathReasoningCredits','subjectReasoning'])combined[field]={...(remote?.[field]||{}),...(local?.[field]||{})};
+      for(const field of ['mathReasoningCredits','subjectReasoning','recoveredLocalEvidence','bjuMultipleChoice','watchedMovies','writingSubmissions','stories','writingDrafts','storyDrafts'])combined[field]={...(remote?.[field]||{}),...(local?.[field]||{})};
       for(const [idx,entry] of Object.entries(remote?.mathPracticeAttempts||{})){const mine=local?.mathPracticeAttempts?.[idx];if(!mine)continue;combined.mathPracticeAttempts[idx]={...entry,...mine,latest:{...(entry.latest||{}),...(mine.latest||{})},history:[...new Map([...(entry.history||[]),...(mine.history||[])].map(a=>[JSON.stringify(a),a])).values()]};}
       combined.subjectFlow={...(local?.subjectFlow||{}),...(remote?.subjectFlow||{})};
       combined.subjectFlow.done={};
@@ -206,6 +206,48 @@ if (!configured) {
       return combined;
     }
 
+    // Explicit additive recovery, serialized with normal saves.
+    window.cloudberryRecoveryCloud={
+      async merge(candidate){
+        if(!currentUid||signedInRole!=='student')throw Error('Student account required');
+        const uid=currentUid,ref=dbSdk.doc(db,'classrooms','cloudberry','students','gabriella');
+        const safe=JSON.parse(JSON.stringify(candidate));
+        const allowed=new Set(['subjectFlow','mathPracticeAttempts','bjuAnswers','bjuDrafts','bjuMultipleChoice','dailyPlanRoutine','dailyPlanChecks','taskDates','v2Lessons','learningPassport','grades','chapterAssessments','readingLog','readingGrades','libraryBooks','mathDaily','gratitude','gratitudeHistory','mathReasoningCredits','subjectReasoning','watchedMovies','scienceFair','loginDays','sessions','mathVideosWatched','dailyMathSubmissions','writingSubmissions','stories','writing','writingDrafts','storyDrafts','recoveredLocalEvidence']);
+        for(const k of Object.keys(safe))if(!allowed.has(k))delete safe[k];
+        const plain=v=>v&&typeof v==='object'&&!Array.isArray(v),clone=v=>JSON.parse(JSON.stringify(v));
+        const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':plain(v)?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+        let added=0,conflicts=0,expected=[];
+        function fill(remote,local,path=[]){
+          if(local===undefined)return remote;
+          if(remote===undefined){added++;expected.push([path,local]);return clone(local);}
+          if(Array.isArray(remote)&&Array.isArray(local)){
+            if(!['history','attempts','grades','chapterAssessments','readingLog','readingGrades','libraryBooks','sessions'].includes(path.at(-1))){if(canonical(remote)!==canonical(local))conflicts++;return remote;}
+            const seen=new Set(remote.map(canonical)),out=remote.slice();
+            for(const v of local){const k=canonical(v);if(!seen.has(k)){seen.add(k);out.push(v);added++;}}
+            if(out.length!==remote.length)expected.push([path,out]);return out;
+          }
+          if(plain(remote)&&plain(local)){const out={...remote};for(const [k,v] of Object.entries(local)){if(['__proto__','constructor','prototype'].includes(k))continue;out[k]=fill(out[k],v,path.concat(k));}return out;}
+          if(canonical(remote)!==canonical(local))conflicts++;return remote;
+        }
+        pendingWrites++;
+        const operation=writeChain.then(async()=>{
+          if(uid!==currentUid||signedInRole!=='student')throw Error('Student session changed');
+          await dbSdk.runTransaction(db,async tx=>{
+            added=0;conflicts=0;expected=[];
+            const snap=await tx.get(ref),remote=snap.data()?.state||{};
+            const next=fill(remote,safe);
+            if(uid!==currentUid||signedInRole!=='student')throw Error('Student session changed');
+            if(added)tx.set(ref,{state:next,updatedAt:dbSdk.serverTimestamp()});
+          });
+          const verified=(await dbSdk.getDocFromServer(ref)).data()?.state||{};
+          for(const [path,value] of expected){const actual=path.reduce((v,k)=>v?.[k],verified);if(canonical(actual)!==canonical(value))throw Error('Server verification did not match; preserve backup');}
+          if(uid===currentUid&&signedInRole==='student')window.cloudberryStateApi?.importState(mergeStudentData(verified,window.cloudberryStateApi?.exportState()||{}));
+          return {added,conflicts};
+        });
+        writeChain=operation.catch(()=>{});
+        try{return await operation;}finally{pendingWrites--;}
+      }
+    };
     signInButton?.addEventListener('click', async () => {
       try {
         // Start the popup immediately from the trusted tap/click. Safari may block
