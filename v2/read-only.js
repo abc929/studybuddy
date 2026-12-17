@@ -16,11 +16,11 @@
  const apply=()=>{
   for(const tab of document.querySelectorAll('.tab')){
    const id=tab.dataset.view;
-   const allowed=id==='mom'?parent():!privateView(id)||student()||parent();
-   if(!student()||id!=='mom'){tab.hidden=!allowed;tab.style.display=allowed?'':'none';}
+   const allowed=['mom','progress','music','learn'].includes(id)?parent():!privateView(id)||student()||parent();
+   tab.hidden=!allowed;tab.style.display=allowed?'':'none';
   }
   for(const view of document.querySelectorAll('.view')){
-   if(view.id==='mom')view.hidden=!parent();
+   if(['mom','progress','music','learn'].includes(view.id))view.hidden=!parent();
    else if(privateView(view.id))view.hidden=!student()&&!parent();
    else view.hidden=false;
   }
