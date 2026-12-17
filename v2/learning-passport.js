@@ -17,7 +17,7 @@ function summary(panel,rows){
 function render(){
  const role=root.dataset.cloudRole, ready=root.dataset.parentDataReady==='yes';
  const rows=Object.values(records()).filter(r=>r&&r.completedAt&&r.country);
- student.replaceChildren();parent.replaceChildren();
+ student.replaceChildren();parent.replaceChildren();student.hidden=role!=='student'||dateKey()<trip.date;
  if(role==='parent'){
   if(!ready){parent.append(make('p','Sign in and wait for verified passport records.'));return;}
   summary(parent,rows);parent.append(make('p',rows.some(r=>r.completedAt.startsWith(dateKey().slice(0,7)))?'Monthly field trip recorded.':'No completed field trip recorded for this month.'));
