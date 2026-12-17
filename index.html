@@ -503,7 +503,7 @@ document.getElementById('gradeSpeech').onclick=()=>{if(!build())return;const che
  }
 })();
 </script>
-</main><footer class="footer">A calm homeschool helper for Cloudberry Academy · You can learn at your own pace. · Version 2026.11.24-R32</footer></div><div class="toast" id="toast"></div>
+</main><footer class="footer">A calm homeschool helper for Cloudberry Academy · You can learn at your own pace. · Version 2026.12.17-Recovery1</footer></div><div class="toast" id="toast"></div>
 <script>
 (()=>{'use strict';
 const KEY='cloudberry-companion-v2';const subjects=[['Math','🔢','Singapore Dimensions Math 4A · Chapter 3, Lesson 5 · Common factors'],['Reading','📚','BJU Reading 5 · 20 minutes'],['Writing','✍️','The Good and the Beautiful Grade 5'],['Science','🔬','Miacademy · Structures of Science'],['Social studies','🌎','Miacademy · U.S. geography and communities'],['Life skills & PE','🌿','Movement, practical skills, and creative choice']];
@@ -1535,7 +1535,7 @@ if(iso>='2026-12-02'&&iso<'2026-12-17'&&assigned?.[1]!=='Thanks a Million'){cons
  const archive=document.createElement('section');archive.className='section card';archive.id='parentArchivedStories';archive.innerHTML='<h2>Archived stories · never assigned</h2>';for(const story of stories.filter(s=>/Día de los Muertos|Halloween/i.test(s[0]))){const d=document.createElement('details'),h=document.createElement('summary');h.textContent=story[0];d.append(h);story[1].forEach(t=>{const p=document.createElement('p');p.textContent=t;d.append(p)});archive.append(d)}views.mom.append(archive);function archiveRole(){archive.hidden=document.documentElement.dataset.cloudRole!=='parent'}new MutationObserver(archiveRole).observe(document.documentElement,{attributes:true,attributeFilter:['data-cloud-role']});archiveRole();const selected=nav.querySelector('.tab.active')?.dataset.view||'today';
  openTab(selected==='holiday-tab'?'literature-tab':selected);
 })();
-</script><script src="./parent-activity.js?v=20261202-bju-na-v5"></script><script src="./independent-reading.js?v=20261029"></script><script>
+</script><script src="./parent-activity.js?v=20261217-recovery1"></script><script src="./independent-reading.js?v=20261029"></script><script>
 (function(){
  const lyrics=document.getElementById('goldenLyrics'), korean=document.getElementById('goldenKoreanText'), status=document.getElementById('goldenKoreanStatus');
  if(!lyrics||!korean)return;
@@ -1571,7 +1571,7 @@ $('artCamera').onchange=capture;$('artPicker').onchange=capture;$('artPrev').onc
 let x=0;$('artBook').addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX},{passive:true});$('artBook').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x;if(Math.abs(d)>55){page=Math.max(0,Math.min(records.length-1,page+(d<0?1:-1)));render()}},{passive:true});
 document.querySelector('.tabs').addEventListener('click',e=>{if(e.target.closest('[data-view="gallery"]'))refresh()});new MutationObserver(()=>{records=[];page=0;render();if(['student','parent'].includes(role()))refresh()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-cloud-role']});window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});setInterval(()=>{if(!document.hidden&&['student','parent'].includes(role()))refresh()},60000);render();if(['student','parent'].includes(role()))refresh();
 })();
-</script><script src="./v2/parent-overview.js?v=20261216"></script><script src="./v2/review-queue.js"></script><script src="./v2/learning-passport.js?v=20261217"></script><script src="./v2/foundations-week.js?v=20261217"></script><script src="./v2/print-center.js"></script><script src="./v2/language-explorer.js?v=20261217"></script><script src="./v2/portfolio-history.js?v=20261212"></script><script src="./v2/read-only.js?v=20261217"></script><script>
+</script><script src="./v2/parent-overview.js?v=20261216"></script><script src="./v2/review-queue.js"></script><script src="./v2/learning-passport.js?v=20261217"></script><script src="./v2/foundations-week.js?v=20261217"></script><script src="./v2/print-center.js"></script><script src="./v2/language-explorer.js?v=20261217"></script><script src="./v2/portfolio-history.js?v=20261217-recovery1"></script><script src="./v2/read-only.js?v=20261217"></script><script>
 (function(){
 const start='2026-12-17';
 function day(){let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
