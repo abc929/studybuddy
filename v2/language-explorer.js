@@ -3,7 +3,7 @@
  const social=document.getElementById('social-tab'),mom=document.getElementById('mom'),root=document.documentElement;if(!social||!mom)return;
  const units=[{id:'us-spanish',country:'United States',language:'Spanish',locale:'es-US',start:'2026-12-14',end:'2026-12-18',note:'Spanish is one of many languages spoken in the United States. This is a multilingual enrichment activity alongside our U.S. Capitol trip.',phrases:[['Hola','Hello'],['Buenos días','Good morning'],['Gracias','Thank you'],['¿Cómo estás?','How are you?'],['Hasta luego','See you later']]}];
  const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
- const panel=make('section');panel.id='languageExplorer';panel.className='card section';(document.getElementById('language-tab')||social).append(panel);
+ const panel=make('section');panel.id='languageExplorer';panel.className='card section';const languageView=document.getElementById('language-tab');if(!languageView)return;languageView.append(panel);
  const parent=make('section');parent.id='parentLanguageExplorer';parent.className='card section';mom.append(parent);
  const date=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
