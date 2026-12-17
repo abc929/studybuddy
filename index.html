@@ -695,7 +695,7 @@ render();loadSnapshot();
    if(todayTab)todayTab.textContent='🏠 Today';
  }
 })();
-</script><script type="module" src="./cloud-sync.js?v=20261203-savefix"></script><script>
+</script><script type="module" src="./cloud-sync.js?v=20261216-records"></script><script>
 (function(){
 const date=document.getElementById('cloudberryTodayDate'),event=document.getElementById('cloudberryTodayOccasion');
 function nth(y,m,w,n){return 1+(w-new Date(y,m,1).getDay()+7)%7+7*(n-1)}
@@ -878,8 +878,8 @@ function clone(obj){return JSON.parse(JSON.stringify(obj));}
 function data(){var api=window.cloudberryStateApi;var state=api&&api.exportState();var stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
 return state&&state.subjectFlow&&typeof state.subjectFlow==='object'?state.subjectFlow:stored;}
 function mathEvidence(st){var result={},flow=st.subjectFlow||{};for(var [key,v] of Object.entries(flow.dailyMathSets||{})){var [day,idx]=key.split(':');if((v.attempts||[]).some(x=>x.total>=3&&x.correct===x.total))result[idx]=day;}for(var [idx,v] of Object.entries(st.mathPracticeAttempts||{})){if(Number(idx)<17||Number(idx)>24)continue;var groups={};for(var x of v.history||[]){var day=x.date||String(x.at||'').slice(0,10);if(!day||!x.question)continue;(groups[day]||={})[x.question]=x.correct===true;}for(var [day,g] of Object.entries(groups).sort()){if(Object.values(g).filter(Boolean).length>=3&&!result[idx])result[idx]=day;}}return result;}
-function doneMap(){var d=data(),done=clone(d.done||{math:{},tg:{},bju:{}}),st=window.cloudberryStateApi?.exportState()||{};done.math={...mathEvidence(st),...(done.math||{})};return done;}
-function currentIndex(subject,date){if(date>='2026-12-02'){var marks=doneMap()[subject]||{},i=subject==='math'?17:subject==='tg'?8:17,limit=subject==='math'?mathSteps.length-1:subject==='tg'?16:bjuSteps.length-1;while(i<limit&&marks[i]&&marks[i]>='2026-12-02'&&marks[i]<date)i++;return i;}var marks=doneMap()[subject]||{};var i=0;while(i<17&&marks[i]&&marks[i]<date)i++;return Math.min(i,16);}
+function doneMap(){var d=data(),done=clone(d.done||{math:{},tg:{},bju:{}}),st=window.cloudberryStateApi?.exportState()||{};done.math={...(done.math||{}),...mathEvidence(st)};return done;}
+function currentIndex(subject,date){if(date>='2026-12-02'){var marks=doneMap()[subject]||{},i=subject==='math'?17:subject==='tg'?8:17,limit=subject==='math'?mathSteps.length-1:subject==='tg'?16:bjuSteps.length-1;if(subject==='math'){for(const [key,completed] of Object.entries(marks)){const n=Number(key);if(n>=17&&n<limit&&completed<date&&completed>='2026-12-02')i=Math.max(i,n+1);}return i;}while(i<limit&&marks[i]&&marks[i]>='2026-12-02'&&marks[i]<date)i++;return i;}var marks=doneMap()[subject]||{};var i=0;while(i<17&&marks[i]&&marks[i]<date)i++;return Math.min(i,16);}
 function item(subject,date){date=date||iso();var idx=currentIndex(subject,date);if(date==='2026-11-25'&&subject==='math')return {idx:idx,title:'Singapore Dimensions Math 4A · Chapter 3 Review — Multiples and Factors',topic:'Multiples and factors',notes:'Complete the Chapter 3 Check.'};if(date==='2026-11-25'&&subject==='tg')return {idx:idx,title:'The Good and the Beautiful Grade 5 · Unit 1 Review',url:'https://courses.goodandbeautiful.com/'};if(subject==='math')return {idx:idx,title:'Singapore Dimensions Math 4A · '+mathSteps[idx][0]+': '+mathSteps[idx][1],topic:mathSteps[idx][1],notes:mathSteps[idx][2]};if(subject==='tg')return {idx:idx,title:'The Good and the Beautiful Grade 5 · Lesson '+(13+idx),url:'https://courses.goodandbeautiful.com/'};
 var b=bjuSteps[idx];return {idx:idx,title:'BJU Reading 5 · '+b[0]+' · p. '+b[1],story:b[0],page:b[1],genre:b[2],assigned:[''+date,b[0],b[1],b[2]]};}
 function checked(subject,date){var x=item(subject,date),marks=doneMap()[subject]||{};return marks[x.idx]===date && (date<'2026-12-02'||subject!=='math'||x.idx>=17);}
@@ -932,7 +932,7 @@ function mount(box,readOnly=false){
  if(date==='2026-12-03')lines=lines.filter(function(line){return ['prayer','breakfast','meds','tg','lunch','math'].includes(line[0]);});
  if(date>='2026-12-14'&&date<='2026-12-18'){var ix=lines.findIndex(x=>x[0]==='science');if(ix>=0)lines[ix]=['v2Science','🔬','12:35','Science · '+['What is soil erosion?','How do roots help?','Where does rain go?','What makes a fair test?','How do scientists explain results?'][Number(date.slice(-2))-14],'#science-tab'];lines=lines.filter(x=>x[0]!=='enrichment');}
  var completed=0,routine={};try{routine=JSON.parse(localStorage.getItem('cloudberry-routine-'+date)||'{}')}catch(e){}
- if(readOnly)routine=window.cloudberryStateApi?.exportState()?.dailyPlanRoutine?.[date]||{};
+ routine={...routine,...(window.cloudberryStateApi?.exportState()?.dailyPlanRoutine?.[date]||{})};if(readOnly)routine=window.cloudberryStateApi?.exportState()?.dailyPlanRoutine?.[date]||{};
  var list=document.createElement('div');list.style.cssText='display:grid;gap:9px';
  lines.forEach(function(line){
  var id=line[0],r=document.createElement('label');r.className='task';r.style.cssText='display:flex;gap:12px;align-items:center;padding:12px';
@@ -1410,7 +1410,7 @@ if(iso>='2026-12-02'&&assigned?.[1]!=='Thanks a Million'){const extra=document.c
 
  // Put core subjects before enrichment and parent tools.
  const tabOrder=[
-  ['today','🏠 Today'],['gratitude','💛 Gratitude'],['clockmaker','📖 The Clockmaker’s Son'],['bju-tab','📚 BJU Reading'],['science-tab','🔬 Science'],['math','🔢 Math'],['social-tab','🌎 Social Studies'],['literature-tab','📖 Stories'],['movies','🎬 Movies & TV Connections'],['learn','💡 Learn'],
+  ['today','🏠 Today'],['gratitude','💛 Gratitude'],['clockmaker','📖 The Clockmaker’s Son'],['bju-tab','📚 BJU Reading'],['science-tab','🔬 Science'],['math','🔢 Math'],['social-tab','🌎 Social Studies'],['literature-tab','📖 Stories'],['movies','🎬 Movies & TV Connections'],['learn','💡 Learn'],['language-tab','🗣️ Language Explorer'],
   ['science-fair','🌳 Science Fair'],['music','🎵 Music'],
   ['gallery','🎨 Art Gallery'],['progress','Progress'],['mom','Mom’s View']
  ];
@@ -1566,7 +1566,7 @@ $('artCamera').onchange=capture;$('artPicker').onchange=capture;$('artPrev').onc
 let x=0;$('artBook').addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX},{passive:true});$('artBook').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x;if(Math.abs(d)>55){page=Math.max(0,Math.min(records.length-1,page+(d<0?1:-1)));render()}},{passive:true});
 document.querySelector('.tabs').addEventListener('click',e=>{if(e.target.closest('[data-view="gallery"]'))refresh()});new MutationObserver(()=>{records=[];page=0;render();if($('gallery').classList.contains('active'))refresh()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-cloud-role']});render();
 })();
-</script><script src="./v2/parent-overview.js"></script><script src="./v2/review-queue.js"></script><script src="./v2/learning-passport.js"></script><script src="./v2/foundations-week.js"></script><script src="./v2/print-center.js"></script><script src="./v2/language-explorer.js"></script><script src="./v2/portfolio-history.js?v=20261212"></script><script src="./v2/read-only.js"></script><script>
+</script><script src="./v2/parent-overview.js?v=20261216"></script><script src="./v2/review-queue.js"></script><script src="./v2/learning-passport.js?v=20261216"></script><script src="./v2/foundations-week.js?v=20261216"></script><script src="./v2/print-center.js"></script><script src="./v2/language-explorer.js?v=20261216"></script><script src="./v2/portfolio-history.js?v=20261212"></script><script src="./v2/read-only.js?v=20261216"></script><script>
 (function(){
 const start='2026-12-17';
 function day(){let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
