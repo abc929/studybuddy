@@ -1578,19 +1578,27 @@ function state(){return window.cloudberryStateApi?.exportState()}
 function save(st){const api=window.cloudberryStateApi;if(!api)return false;api.importState(st);window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(st))}));return true}
 function el(tag,txt){let e=document.createElement(tag);if(txt)e.textContent=txt;return e}
 function math(){
-let panel=document.querySelector('#flowMathLesson');if(!panel||panel.querySelector('#dailyReasoning')||!panel.querySelector('button')||!panel.querySelector('input.textinput'))return;
-let date=day(),title=panel.querySelector('h2')?.textContent||'Math',key=date+'|'+title;
-let seed=Number(date.replaceAll('-','')),boxes=18+seed%13,per=24+seed%9,used=35+seed%21,answer=boxes*per-used;
+if(document.documentElement.dataset.cloudRole!=='student')return;
+let panel=document.querySelector('#flowMathLesson');if(!panel||panel.querySelector('#dailyReasoning'))return;
+let date=day(),weekday=new Date(date+'T12:00:00').getDay();if(weekday===0||weekday===6)return;
+let title=panel.querySelector('h2')?.textContent||'Math',key=date+'|'+title;
+let seed=Number(date.replaceAll('-','')),boxes=18+seed%13,per=24+seed%9,used=35+seed%21,groups=4+seed%5,each=125+seed%37,kind=seed%3;
+let question,answer,hint;
+if(kind===0){question='A school receives '+boxes+' boxes of pencils with '+per+' pencils in each box. Students use '+used+' pencils. How many pencils remain?';answer=boxes*per-used;hint='Find the total in the boxes, then subtract the pencils used.';}
+else if(kind===1){question='A shop has '+boxes+' cartons with '+per+' notebooks each. It receives another '+groups+' cartons of the same size. How many notebooks does it have now?';answer=(boxes+groups)*per;hint='Combine the cartons, then multiply by the notebooks per carton.';}
+else{question='A club has '+(groups*each)+' stickers. It shares them equally among '+groups+' teams. Each team gives away '+used+' stickers. How many stickers does each team have left?';answer=each-used;hint='Divide the total among the teams, then subtract what each team gives away.';}
 let prior=state()?.mathReasoningCredits?.[key];
+if(prior?.questionText&&Number.isFinite(prior.correctAnswer)){question=prior.questionText;answer=prior.correctAnswer;hint=prior.hint||hint;}else if(prior&&Number.isFinite(prior.correctAnswer)){question='A school receives '+boxes+' boxes of pencils with '+per+' pencils in each box. Students use '+used+' pencils. How many pencils remain?';answer=prior.correctAnswer;hint='Find the total in the boxes, then subtract the pencils used.';}
 let card=el('section');card.id='dailyReasoning';card.className='quizbox';card.style.marginTop='18px';
-card.append(el('h3','⭐ Math puzzle'),el('p','A school receives '+boxes+' boxes of pencils with '+per+' pencils in each box. Students use '+used+' pencils. How many pencils remain?'));
-let label=el('label','Your answer '),input=el('input');input.className='textinput';input.inputMode='numeric';input.value=prior?.answer||'';label.append(input);card.append(label);
-let button=el('button','Check answer');button.type='button';button.className='soft';let msg=el('p',prior?.earned?'⭐ Correct!':'');msg.setAttribute('role','status');card.append(button,msg);
-button.onclick=function(){let v=input.value.trim().replaceAll(',','');if(!/^\d+$/.test(v)){msg.textContent='Enter a whole number.';return}
+card.append(el('h3','⭐ Daily Math Challenge'),el('p',question));
+let label=el('label','Your answer '),input=el('input');input.className='textinput';input.inputMode='numeric';input.value=prior?.earned?String(answer):prior?.answer||'';label.append(input);card.append(label);
+let button=el('button',prior?.earned?'Challenge complete':'Check answer');button.type='button';button.className='soft';let msg=el('p',prior?.earned?'⭐ Correct! One bonus credit earned.':'');msg.setAttribute('role','status');card.append(button,msg);button.disabled=!!prior?.earned;input.disabled=!!prior?.earned;
+button.onclick=function(){if(document.documentElement.dataset.cloudRole!=='student')return;let v=input.value.trim().replaceAll(',','');if(!/^\d+$/.test(v)){msg.textContent='Enter a whole number.';return}
 let correct=Number(v)===answer,st=state();if(!st){msg.textContent='Unable to save. Please try again.';return}
 st.mathReasoningCredits=st.mathReasoningCredits||{};let old=st.mathReasoningCredits[key]||{};
-st.mathReasoningCredits[key]={date,title,question:boxes+' × '+per+' − '+used,answer:v,correctAnswer:answer,earned:old.earned||correct?1:0,at:new Date().toISOString()};
-save(st);msg.textContent=correct?'⭐ Correct! One credit earned.':'Check the number of pencils in all the boxes, then subtract those used. Try again.'};
+if(old.earned)return;
+st.mathReasoningCredits[key]={date,title,question:question,questionText:question,hint,answer:v,correctAnswer:answer,earned:correct?1:0,attempts:(old.attempts||0)+1,at:new Date().toISOString()};
+save(st);msg.textContent=correct?'⭐ Correct! One bonus credit earned.':hint+' Try again.';if(correct){button.disabled=true;input.disabled=true;}};
 panel.append(card);
 }
 function subject(id,name){
