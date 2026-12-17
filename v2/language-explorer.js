@@ -11,7 +11,17 @@
  const rows=()=>window.cloudberryStateApi?.exportState()?.v2Lessons||{};
  const practiced=new Set();let day='',activeRecognition=null;
  function button(label,fn){const b=make('button',label);b.type='button';b.onclick=fn;return b;}
- function speak(text,locale,rate,status){if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent='Audio is unavailable on this device.';return;}const u=new SpeechSynthesisUtterance(text);u.lang=locale;u.rate=rate;const voice=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(locale.split('-')[0]));if(!voice){status.textContent='No local voice is installed for this language. Ask Mom to help enable one.';return;}u.voice=voice;speechSynthesis.cancel();speechSynthesis.speak(u);}
+ function speak(text,locale,rate,status){
+  const synth=window.speechSynthesis,Utterance=window.SpeechSynthesisUtterance;
+  if(!synth||!Utterance){status.textContent='Audio is unavailable on this device.';return;}
+  // Only the fixed, public lesson phrases are spoken. Some browsers load voices asynchronously.
+  const voices=synth.getVoices(),lang=locale.split('-')[0].toLowerCase();
+  const voice=voices.find(v=>v.localService&&v.lang.toLowerCase().startsWith(lang))||voices.find(v=>v.lang.toLowerCase().startsWith(lang));
+  const u=new Utterance(text);u.lang=locale;u.rate=rate;if(voice)u.voice=voice;
+  u.onstart=()=>{status.textContent='Playing '+text};u.onend=()=>{status.textContent='Ready to practice.'};
+  u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')status.textContent='Audio could not play. Check your device speech settings and try again.';};
+  synth.cancel();status.textContent='Starting audio…';synth.speak(u);
+ }
  async function recognize(phrase,locale,status,onMatch){
   if(!student())return;
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -30,7 +40,7 @@
   if(!unit){panel.append(make('p','No country language practice is scheduled today.'));return;}
   panel.append(make('h3',unit.country+' · '+unit.language),make('p',unit.note));
   const key='language:'+unit.id+':'+d, done=!!rows()[key]?.submittedAt;
-  const status=make('p','');status.setAttribute('aria-live','polite');
+  const status=make('p',student()?'':'Sign in with Gabriella’s student account to practice and submit.');status.setAttribute('aria-live','polite');
   const controls=[];
   for(const [phrase,meaning] of unit.phrases){const box=make('div');box.className='notice';box.append(make('h3',phrase),make('p',meaning),button('Listen',()=>speak(phrase,unit.locale,1,status)),button('Listen slowly',()=>speak(phrase,unit.locale,.7,status)));
    const check=make('input');check.type='checkbox';check.checked=done||practiced.has(phrase);check.disabled=!student()||done;const label=make('label',' I practiced aloud');label.prepend(check);check.onchange=()=>{if(!student())return;check.checked?practiced.add(phrase):practiced.delete(phrase);refresh();};
@@ -43,5 +53,5 @@
   const dict=make('details');dict.append(make('summary','My Language Dictionary'));for(const u of units.filter(u=>u.start<=d))for(const [p,m] of u.phrases)dict.append(make('p',u.language+' · '+p+' — '+m));panel.append(dict);
  }
  window.addEventListener('cloudberry:remote-update',render);window.addEventListener('cloudberry:parent-connected',render);
- new MutationObserver(()=>{activeRecognition?.abort();speechSynthesis?.cancel();practiced.clear();render();}).observe(root,{attributes:true,attributeFilter:['data-cloud-role','data-parent-data-ready']});render();
+ new MutationObserver(()=>{activeRecognition?.abort();window.speechSynthesis?.cancel();practiced.clear();render();}).observe(root,{attributes:true,attributeFilter:['data-cloud-role','data-parent-data-ready']});render();
 })();
