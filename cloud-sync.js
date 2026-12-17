@@ -143,6 +143,23 @@ if (!configured) {
       }
       return value;
     }
+    // Compact lossless wire format, still a map under the existing security rules.
+    async function packState(value){
+      const json=JSON.stringify(value),bytes=new TextEncoder().encode(json);
+      if(bytes.length<350000)return encodeState(value);
+      if(typeof CompressionStream==='undefined')throw Error('Large progress record needs a browser with compression support; original data retained.');
+      const zipped=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      let binary='';for(let i=0;i<zipped.length;i+=8192)binary+=String.fromCharCode(...zipped.subarray(i,i+8192));
+      const payload=btoa(binary);
+      if(payload.length>850000)throw Error('Compressed record still exceeds safe storage size; original data retained.');
+      return {cloudberryPackedV1:payload};
+    }
+    async function unpackState(value){
+      if(!value||typeof value.cloudberryPackedV1!=='string')return decodeState(value);
+      const bytes=Uint8Array.from(atob(value.cloudberryPackedV1),c=>c.charCodeAt(0));
+      const json=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      return JSON.parse(json);
+    }
     const hasActivity = (state) => Boolean(state && (
       (state.sessions || []).length ||
       Object.values(state.tasks || {}).some(Boolean) ||
@@ -255,12 +272,12 @@ if (!configured) {
           if(uid!==currentUid||signedInRole!=='student')throw Error('Student session changed');
           await dbSdk.runTransaction(db,async tx=>{
             added=0;conflicts=0;expected=[];
-            const snap=await tx.get(ref),remote=decodeState(snap.data()?.state||{});
+            const snap=await tx.get(ref),remote=await unpackState(snap.data()?.state||{});
             const next=fill(remote,safe);
             if(uid!==currentUid||signedInRole!=='student')throw Error('Student session changed');
-            if(added)tx.set(ref,{state:encodeState(next),updatedAt:dbSdk.serverTimestamp()});
+            if(added)tx.set(ref,{state:await packState(next),updatedAt:dbSdk.serverTimestamp()});
           });
-          const verified=decodeState((await dbSdk.getDocFromServer(ref)).data()?.state||{});
+          const verified=await unpackState((await dbSdk.getDocFromServer(ref)).data()?.state||{});
           // Verify all intended additions, including records already present on a retry.
           // Map supersets and history reordering are harmless; ordered answer arrays must match.
           function contains(actual,wanted,path=[]){
@@ -401,16 +418,16 @@ if (!configured) {
           if(currentUid!==user.uid||signedInRole!=='parent')return;
           document.documentElement.dataset.parentUpdatedAt = parentSnap.data()?.updatedAt?.toDate?.()?.toISOString() || '';
           if (window.cloudberryStateApi?.importState) {
-            window.cloudberryStateApi.importState(parentSnap.exists() ? decodeState(parentSnap.data()?.state || {}) : {});
+            window.cloudberryStateApi.importState(parentSnap.exists() ? await unpackState(parentSnap.data()?.state || {}) : {});
           }
           document.documentElement.dataset.parentDataReady = 'yes';
           window.dispatchEvent(new Event('cloudberry:parent-connected'));
           showParentOrProgress('mom');
-          stopListening = dbSdk.onSnapshot(ref, {includeMetadataChanges:true}, snap => {
+          stopListening = dbSdk.onSnapshot(ref, {includeMetadataChanges:true}, async snap => {
             if(snap.metadata.fromCache){document.documentElement.dataset.parentDataReady='no';return;}
             document.documentElement.dataset.parentUpdatedAt = snap.data()?.updatedAt?.toDate?.()?.toISOString() || '';
             if (window.cloudberryStateApi?.importState) {
-              window.cloudberryStateApi.importState(snap.exists() ? decodeState(snap.data()?.state || {}) : {});
+              window.cloudberryStateApi.importState(snap.exists() ? await unpackState(snap.data()?.state || {}) : {});
             }
             document.documentElement.dataset.parentDataReady = 'yes';
             window.dispatchEvent(new Event('cloudberry:parent-connected'));
@@ -424,13 +441,13 @@ if (!configured) {
         if (!firstRead.exists()) {
           const local = window.cloudberryStateApi?.exportState?.();
           if (!local) throw new Error('Study progress is not ready.');
-          await dbSdk.setDoc(ref, { state: encodeState(mergeStudentData({}, local)), updatedAt: dbSdk.serverTimestamp() });
+          await dbSdk.setDoc(ref, { state: await packState(mergeStudentData({}, local)), updatedAt: dbSdk.serverTimestamp() });
         } else {
-          const remote = decodeState(firstRead.data()?.state);
+          const remote = await unpackState(firstRead.data()?.state);
           const local = window.cloudberryStateApi?.exportState?.();
           if (!hasActivity(remote) && hasActivity(local)) {
             // A blank caregiver-device setup must not erase existing study-device progress.
-            await dbSdk.setDoc(ref, { state: encodeState(mergeStudentData({}, local)), updatedAt: dbSdk.serverTimestamp() });
+            await dbSdk.setDoc(ref, { state: await packState(mergeStudentData({}, local)), updatedAt: dbSdk.serverTimestamp() });
           } else if (remote && window.cloudberryStateApi?.importState) {
             const merged = mergeStudentData(remote, local);
             try{window.cloudberryStateApi.importState(merged);}catch(e){console.warn('Local cache unavailable',e);}
@@ -438,8 +455,8 @@ if (!configured) {
               writeChain=writeChain.then(()=>dbSdk.runTransaction(db,async tx=>{
                 if(currentUid!==user.uid||signedInRole!=='student')throw Error('Student session changed');
                 const latest=await tx.get(ref);
-                const next=mergeStudentData(decodeState(latest.data()?.state||{}),merged);
-                tx.set(ref,{state:encodeState(next),updatedAt:dbSdk.serverTimestamp()});
+                const next=mergeStudentData(await unpackState(latest.data()?.state||{}),merged);
+                tx.set(ref,{state:await packState(next),updatedAt:dbSdk.serverTimestamp()});
               })).catch(error=>{console.error(error);retryNeeded=true;status('Older schoolwork is still on this device; automatic retry pending ('+(error.code||error.message)+').');});
             }
           }
@@ -456,9 +473,9 @@ if (!configured) {
         };
         recordAttendance();
         document.addEventListener('visibilitychange',()=>{if(!document.hidden)recordAttendance()});
-        stopListening = dbSdk.onSnapshot(ref, (snap) => {
+        stopListening = dbSdk.onSnapshot(ref, async (snap) => {
           if (currentUid!==user.uid||signedInRole!=='student'||!snap.exists() || pendingWrites || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
-          const remote = decodeState(snap.data()?.state);
+          const remote = await unpackState(snap.data()?.state);
           const local = window.cloudberryStateApi?.exportState?.();
           if (remote && local && JSON.stringify(remote) !== JSON.stringify(local)) {
             const next=mergeStudentData(remote,local);
@@ -502,7 +519,7 @@ if (!configured) {
         status('Saving progress securely…');
         return dbSdk.runTransaction(db, async tx => {
           const latest=await tx.get(ref);
-          const remote=decodeState(latest.data()?.state||{});
+          const remote=await unpackState(latest.data()?.state||{});
           const next=mergeStudentData(remote,snapshot);
           // Preserve independently submitted V2 records; newer submission wins on the same key.
           for(const field of ['learningPassport','v2Lessons']){
@@ -513,7 +530,7 @@ if (!configured) {
             }
           }
           if(currentUid!==uid||signedInRole!=='student')throw Error('Student session changed during save');
-          tx.set(ref,{state:encodeState(next),updatedAt:dbSdk.serverTimestamp()});
+          tx.set(ref,{state:await packState(next),updatedAt:dbSdk.serverTimestamp()});
         });
       }).then(() => {
         if (currentUid === uid && signedInRole==='student') { retryNeeded=false; status('Saved securely · updates appear on your other signed-in device.'); }
