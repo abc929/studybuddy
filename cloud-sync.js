@@ -498,6 +498,52 @@ if (!configured) {
     window.addEventListener('pageshow',reconnect);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconnect()});
     setInterval(reconnect,30000);
+    // Read-only audit from the actual server document, never from local browser state.
+    function schoolDay(value){
+      if(!value)return '';
+      if(/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return String(value);
+      const d=new Date(value);if(!Number.isFinite(d.getTime()))return '';
+      return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+    }
+    function auditState(st,day){
+      const rows=[],add=(subject,verified,drafts=0,note='')=>rows.push({subject,verified,drafts,status:verified?'Server evidence present':drafts?'Draft / incomplete evidence':'No dated evidence found',note});
+      const math=Object.entries(st.subjectFlow?.dailyMathSets||{}).filter(([k])=>k.startsWith(day+':'));
+      const attempts=math.flatMap(([,v])=>(v.attempts||[]).filter(a=>Array.isArray(a.answers)&&a.answers.length>0&&a.answers.every(x=>x.studentAnswer!=null&&String(x.studentAnswer).trim())&&Number.isFinite(a.correct)&&Number.isFinite(a.total)&&a.total>0));
+      const legacy=Object.values(st.mathPracticeAttempts||{}).flatMap(v=>(v.history||[]).filter(a=>schoolDay(a.date||a.at)===day&&a.question&&a.studentAnswer!=null&&String(a.studentAnswer).trim()&&typeof a.correct==='boolean'));
+      add('Math',attempts.length||legacy.length,math.filter(([,v])=>!(v.attempts||[]).length).length,attempts.length?'Graded attempts: '+attempts.map(a=>a.correct+'/'+a.total).join(', '):legacy.length?'Individual graded answers: '+legacy.length:'');
+      const bju=Object.values(st.bjuAnswers||{}).filter(v=>schoolDay(v.submittedAt)===day&&Array.isArray(v.answers)&&v.answers.some(a=>String(a??'').trim()));
+      const mc=Object.values(st.bjuMultipleChoice||{}).filter(v=>schoolDay(v.updatedAt)===day&&v.questions?.length&&v.questions.every((q,i)=>v.answers?.[i]?.checked));
+      add('BJU Reading',bju.length+mc.length,Object.values(st.bjuDrafts||{}).filter(v=>schoolDay(v.updatedAt||v.savedAt)===day).length,'No-question stories require separate completion review.');
+      for(const [subject,prefix] of [['Science','v2Science:'],['Social Studies','v2Civics:'],['Language Explorer','language:']]){
+        const entries=Object.entries(st.v2Lessons||{}).filter(([k])=>k.startsWith(prefix)&&k.endsWith(':'+day));
+        const submitted=entries.filter(([,v])=>v.submittedAt&&(v.answers?.some(a=>String(a??'').trim())||String(v.reflection||'').trim()));
+        add(subject,submitted.length,entries.length-submitted.length);
+      }
+      add('TGATB',Object.values(st.subjectFlow?.done?.tg||{}).filter(d=>d===day).length,0,'Completion marker only; workbook answers not independently verified.');
+      add('Gratitude',st.gratitudeHistory?.[day]?.savedAt&&String(st.gratitudeHistory[day].text||'').trim()?1:0);
+      return rows;
+    }
+    window.cloudberryServerAudit=async(day)=>{
+      if(!currentUid||!['parent','student'].includes(signedInRole))throw Error('Authorized sign-in required');
+      const uid=currentUid,ref=dbSdk.doc(db,'classrooms','cloudberry','students','gabriella');
+      const snap=await dbSdk.getDocFromServer(ref);
+      if(currentUid!==uid||!['parent','student'].includes(signedInRole))throw Error('Account changed during audit');
+      if(!snap.exists()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)throw Error('Server record not verified');
+      const state=await unpackState(snap.data()?.state||{});
+      return {date:day,checkedAt:new Date().toISOString(),cloudUpdatedAt:snap.data()?.updatedAt?.toDate?.()?.toISOString()||null,rows:auditState(state,day),note:'Evidence counts only; compare with actual assigned work. No evidence does not prove work was not done.'};
+    };
+    function mountAudit(){
+      if(signedInRole!=='parent'||document.getElementById('serverAuditPanel'))return;
+      const host=document.getElementById('mom');if(!host)return;
+      const el=document.createElement('section');el.id='serverAuditPanel';el.className='card';el.style.margin='12px 0';
+      const title=document.createElement('h3');title.textContent='Cloud save verification';el.append(title);
+      const date=document.createElement('input');date.type='date';date.value=schoolDay(new Date());el.append(date);
+      const button=document.createElement('button');button.type='button';button.textContent='Verify server records';button.className='soft';el.append(button);
+      const output=document.createElement('pre');output.style.whiteSpace='pre-wrap';output.style.font='inherit';output.setAttribute('aria-live','polite');el.append(output);
+      button.onclick=async()=>{button.disabled=true;output.textContent='Reading Firebase server…';try{const a=await window.cloudberryServerAudit(date.value);output.textContent='Verified server read: '+a.checkedAt+'\nCloud last updated: '+(a.cloudUpdatedAt||'Unknown')+'\n'+a.rows.map(r=>r.subject+': '+r.status+' ('+r.verified+' evidence records) '+r.note).join('\n')+'\n'+a.note;}catch(e){output.textContent='Verification unavailable: '+String(e.message||e);}finally{button.disabled=false;}};
+      host.prepend(el);
+    }
+    window.addEventListener('cloudberry:parent-connected',mountAudit);
     function retryLocalProgress(){
       if (!currentUid || signedInRole !== 'student' || pendingWrites || !retryNeeded) return;
       const snapshot=window.cloudberryStateApi?.exportState?.();
