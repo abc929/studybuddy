@@ -5,7 +5,7 @@ const root=document.documentElement, social=document.getElementById('social-tab'
 if(!social||!mom)return;
 const trip={id:'2026-12-capitol',date:'2026-12-18',country:'United States',place:'Washington, D.C.',title:'Explore the U.S. Capitol',category:'Civic Explorer',url:'https://www.visitthecapitol.gov/education-resource/video-tour-capitol',questions:['What do the 50 stars and 13 stripes on the U.S. flag represent?','What is the Capitol, and who works there?','Name one thing you saw during the video tour.','If your community needed help, what would you want your elected representative to know?']};
 const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
-const student=make('section');student.id='learningPassport';student.className='card section';social.prepend(student);
+const student=make('section');student.id='learningPassport';student.className='card section';social.append(student);
 const parent=make('section');parent.className='card section';parent.id='parentPassport';mom.append(parent);
 const dateKey=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function records(){return window.cloudberryStateApi?.exportState()?.learningPassport||{};}
@@ -28,7 +28,7 @@ function render(){
  summary(student,rows);
  student.append(make('h3','🇺🇸 '+trip.title),make('p','Friday, December 18 · Civic Explorer')); const flag=make('section');flag.className='notice';flag.append(make('h3','🇺🇸 Flag Explorer'),make('p','A flag is a symbol that represents a country or community. The United States flag has 50 stars for the 50 states and 13 stripes for the original 13 colonies. A colony was a settlement controlled by another country. These colonies became the first states. Can you draw the flag and explain why the numbers matter?'));const source=make('a','Learn more about the flag');source.href='https://www.usa.gov/flag';source.target='_blank';source.rel='noopener noreferrer';flag.append(source);student.append(flag);
  if(records()[trip.id]?.completedAt){student.append(make('p','Stamp earned! Your reflections are saved.'));return;}
- if(dateKey()<trip.date){student.append(make('p','Your next adventure unlocks on December 18.'));return;}
+ if(dateKey()<trip.date){student.append(make('p','The Capitol virtual field trip opens December 18. Your regular Social Studies lesson is above.'));return;}
  student.append(make('p','The Capitol is a building in Washington, D.C., where Congress meets to discuss and vote on proposed laws. A proposed law is called a bill. Congress includes the Senate and House of Representatives. As you watch, imagine visiting the building yourself.'));
  const link=make('a','Watch the official Capitol video tour');link.href=trip.url;link.target='_blank';link.rel='noopener noreferrer';student.append(link);
  const form=make('form');const inputs=trip.questions.map(q=>{const l=make('label',q);l.style.display='block';const t=make('textarea');t.required=true;t.minLength=5;t.maxLength=1000;t.style.width='100%';l.append(t);form.append(l);return t;});
