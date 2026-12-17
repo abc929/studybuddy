@@ -503,7 +503,7 @@ document.getElementById('gradeSpeech').onclick=()=>{if(!build())return;const che
  }
 })();
 </script>
-</main><footer class="footer">A calm homeschool helper for Cloudberry Academy · You can learn at your own pace. · Version 2026.12.17-Recovery4</footer></div><div class="toast" id="toast"></div>
+</main><footer class="footer">A calm homeschool helper for Cloudberry Academy · You can learn at your own pace. · Version 2026.12.17-Recovery5</footer></div><div class="toast" id="toast"></div>
 <script>
 (()=>{'use strict';
 const KEY='cloudberry-companion-v2';const subjects=[['Math','🔢','Singapore Dimensions Math 4A · Chapter 3, Lesson 5 · Common factors'],['Reading','📚','BJU Reading 5 · 20 minutes'],['Writing','✍️','The Good and the Beautiful Grade 5'],['Science','🔬','Miacademy · Structures of Science'],['Social studies','🌎','Miacademy · U.S. geography and communities'],['Life skills & PE','🌿','Movement, practical skills, and creative choice']];
@@ -723,6 +723,18 @@ event.replaceChildren();
 const headline=document.createElement('div');headline.textContent=extra?extra[0]:(h?'✨ '+h:'🎉 Cloudberry silly challenge!');event.append(headline);
 if(h&&extra&&!extra[0].includes(h)){const detail=document.createElement('div');detail.textContent='Also today: '+h;event.append(detail);}
 const challenge=document.createElement('div');challenge.style.fontWeight='500';challenge.style.marginTop='6px';challenge.textContent=extra?extra[1]:silly[Math.floor(Date.UTC(y,m,day)/86400000)%silly.length];event.append(challenge);
+const explain={
+'12-17':['Orville and Wilbur Wright were American inventors who ran a bicycle shop. On December 17, 1903, near Kitty Hawk, North Carolina, Orville flew their powered, controlled airplane for 12 seconds. They made four flights that day, helping launch modern aviation.','Explore the first flight','https://www.nps.gov/wrbr/learn/historyculture/thefirstflight.htm'],
+'12-18':['Cookies are small baked treats made in many cultures. Baking involves science: heat changes dough, and ingredients such as baking powder can release gas that helps dough rise.'],
+'12-19':['Hard candy is made by heating sugar and water until most water evaporates. As the syrup cools, it hardens into a glass-like solid.'],
+'12-20':['Caroling means singing songs together, often at Christmas. Some carols tell the story of Jesus’ birth, while others celebrate winter or holiday traditions.'],
+'12-24':['Christmas Eve is the day before Christmas. Christians often gather for worship and remember the birth of Jesus, and families celebrate with their own traditions.'],
+'12-26':['Candy canes are curved sugar candies, often peppermint flavored. Their familiar red and white stripes are made by combining differently colored candy.'],
+'12-14':['Monkeys are primates. Many use their hands, feet and tails to move through trees, but not every monkey has a tail that can grasp branches.'],
+'12-15':['A cupcake is a small cake baked in an individual cup. Heat sets the batter, while tiny gas bubbles help give the cake its fluffy texture.'],
+'12-16':['Chocolate comes from cacao seeds. The seeds are fermented, dried and roasted before being made into chocolate.']
+};
+const mini=explain[(m+1)+'-'+day];if(mini){const fact=document.createElement('p');fact.style.cssText='font-size:0.95rem;line-height:1.55;font-weight:500;margin:10px auto;max-width:650px';fact.textContent=mini[0];event.insertBefore(fact,challenge);if(mini[2]){const link=document.createElement('a');link.href=mini[2];link.target='_blank';link.rel='noopener noreferrer';link.textContent=mini[1]+' ↗';event.append(link);}}
 if(monthLabel&&monthLabel!==h){const detail=document.createElement('small');detail.textContent=monthLabel;event.append(detail);}
 
 }
