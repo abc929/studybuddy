@@ -36,6 +36,7 @@ function setParentAccess(enabled) {
   // but remove it from the student's navigation without deleting records.
   const musicTab = document.querySelector('.tab[data-view="music"]');
   if (musicTab) musicTab.hidden = !enabled;
+  for(const id of ['progress','learn']){const t=document.querySelector('.tab[data-view="'+id+'"]');if(t)t.hidden=!enabled;const v=document.getElementById(id);if(v)v.hidden=!enabled;}
   if (enabled) {
     document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id === 'mom'));
     document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab === parentTab));
@@ -49,7 +50,7 @@ setParentAccess(false);
 // its tab is selected. This changes presentation only, never student records.
 function showParentOrProgress(id) {
   if (!['mom','progress'].includes(id)) return;
-  if (id === 'mom' && document.documentElement.dataset.cloudRole !== 'parent') return;
+  if (document.documentElement.dataset.cloudRole !== 'parent') return;
   const view = document.getElementById(id);
   if (!view) return;
   // Navigation is controlled by the active class. Do not set hidden on
@@ -176,6 +177,9 @@ if (!configured) {
       for (const key of ['bjuAnswers','bjuDrafts','mathPracticeAttempts','mathVideosWatched','taskDates','dailyPlanChecks','dailyPlanRoutine','loginDays','learningPassport','v2Lessons']) {
         combined[key]={...(local?.[key]||{}),...(remote?.[key]||{})};
       }
+      for(const field of ['dailyPlanRoutine','dailyPlanChecks','taskDates']){combined[field]={};for(const day of new Set([...Object.keys(remote?.[field]||{}),...Object.keys(local?.[field]||{})]))combined[field][day]={...(remote?.[field]?.[day]||{}),...(local?.[field]?.[day]||{})};}
+      for(const field of ['mathReasoningCredits','subjectReasoning'])combined[field]={...(remote?.[field]||{}),...(local?.[field]||{})};
+      for(const [idx,entry] of Object.entries(remote?.mathPracticeAttempts||{})){const mine=local?.mathPracticeAttempts?.[idx];if(!mine)continue;combined.mathPracticeAttempts[idx]={...entry,...mine,latest:{...(entry.latest||{}),...(mine.latest||{})},history:[...new Map([...(entry.history||[]),...(mine.history||[])].map(a=>[JSON.stringify(a),a])).values()]};}
       combined.subjectFlow={...(local?.subjectFlow||{}),...(remote?.subjectFlow||{})};
       combined.subjectFlow.done={};
       for (const sub of ['math','tg','bju']) {
@@ -189,11 +193,11 @@ if (!configured) {
       }
       combined.subjectFlow.mastered={...(remote?.subjectFlow?.mastered||{}),...(local?.subjectFlow?.mastered||{})};
       combined.subjectFlow.practiceGrades={...(local?.subjectFlow?.practiceGrades||{}),...(remote?.subjectFlow?.practiceGrades||{})};
-      for (const field of ['readingGrades','readingLog','libraryBooks','chapterAssessments']) {
+      for (const field of ['readingGrades','readingLog','libraryBooks','chapterAssessments','grades','sessions']) {
         const merged=new Map();
         for (const item of [...(local?.[field]||[]),...(remote?.[field]||[])]) {
           if (!item||typeof item!=='object')continue;
-          const key=item.id || [item.title||item.chapter,item.date||item.at||'',item.author||''].join('|');
+          const key=item.id || (['grades','sessions'].includes(field)?JSON.stringify(item):[item.title||item.chapter,item.date||item.at||'',item.author||''].join('|'));
           merged.set(key,item);
         }
         combined[field]=[...merged.values()];
@@ -364,7 +368,7 @@ if (!configured) {
           const remote = snap.data()?.state;
           const local = window.cloudberryStateApi?.exportState?.();
           if (remote && local && JSON.stringify(remote) !== JSON.stringify(local)) {
-            const next={...remote};
+            const next=mergeStudentData(remote,local);
             for(const field of ['learningPassport','v2Lessons'])next[field]=mergeSubmissions(remote[field],local[field]);
             window.cloudberryStateApi.importState(next);
           }
@@ -392,7 +396,7 @@ if (!configured) {
         return dbSdk.runTransaction(db, async tx => {
           const latest=await tx.get(ref);
           const remote=latest.data()?.state||{};
-          const next={...snapshot};
+          const next=mergeStudentData(remote,snapshot);
           // Preserve independently submitted V2 records; newer submission wins on the same key.
           for(const field of ['learningPassport','v2Lessons']){
             next[field]={...(remote[field]||{}),...(snapshot[field]||{})};
