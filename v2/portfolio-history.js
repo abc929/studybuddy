@@ -46,6 +46,14 @@ function collect(state){
  for(const r of state.grades||[])if(r?.at)add({kind:'Graded check',subject:r.subject||'Assessment',title:r.name||'Assessment',at:r.at,grade:score(r),summary:(r.correct??'—')+'/'+(r.total??'—')+' correct',path:'grades'});
  for(const [step,w] of Object.entries(state.mathVideosWatched||{}))if(w?.at)add({kind:'Math refresher watched',subject:'Math',title:w.lesson||'Math video · Step '+(Number(step)+1),at:w.at,path:'mathVideosWatched.'+step});
 
+
+ // Include actual daily attempts, not just completion marks or video views.
+ for(const [key,set] of Object.entries(flow.dailyMathSets||{})){const [date,idx]=key.split(':');for(const [i,a] of (set.attempts||[]).entries()){if(!a||!a.total)continue;add({kind:'Daily math attempt',subject:'Math',title:mathSteps[Number(idx)]?.join(' · ')||'Math practice',at:a.at||date,grade:Math.round(100*a.correct/a.total),summary:a.correct+'/'+a.total+' correct',details:[...(a.answers||[]).map(q=>[q.question,'Student: '+q.studentAnswer+' | Expected: '+q.correctAnswer]),...(a.scratch?[['Scratch work',a.scratch]]:[])],path:'subjectFlow.dailyMathSets.'+key+'.attempts.'+i});}}
+ for(const [idx,set] of Object.entries(state.mathPracticeAttempts||{})){for(const [i,a] of (set.history||[]).entries()){if(!a.question||!(a.at||a.date))continue;add({kind:'Math problem response',subject:'Math',title:a.question,at:a.at||a.date,summary:a.correct?'Correct':'Needs review',details:[['Student answer',a.studentAnswer],['Expected',a.correctAnswer]],path:'mathPracticeAttempts.'+idx+'.history.'+i});}}
+ for(const [title,r] of Object.entries(state.bjuDrafts||{}))if(r.updatedAt)add({kind:'Reading draft',subject:'BJU Reading',title,at:r.updatedAt,summary:'Saved draft — not necessarily submitted',details:(r.questions||[]).map((q,i)=>[q,r.answers?.[i]||'']),path:'bjuDrafts.'+title});
+ for(const [title,r] of Object.entries(state.bjuMultipleChoice||{}))if(r.updatedAt)add({kind:'Reading knowledge check',subject:'BJU Reading',title,at:r.updatedAt,summary:'Recorded answers',details:(r.questions||[]).map((q,i)=>[q.question,q.choices?.[r.answers?.[i]?.selected]||'Not answered']),path:'bjuMultipleChoice.'+title});
+ for(const [key,r] of Object.entries(state.mathReasoningCredits||{}))if(r.at)add({kind:'Math challenge',subject:'Math',title:r.title||'Daily challenge',at:r.at,summary:r.earned?'Bonus credit earned':'Attempt saved',details:[['Question',r.question],['Answer',r.answer]],path:'mathReasoningCredits.'+key});
+ for(const [date,r] of Object.entries(state.gratitudeHistory||{}))if(r.savedAt)add({kind:'Gratitude journal',subject:'Other',title:'Daily gratitude',at:r.savedAt,details:[['Entry',r.text]],path:'gratitudeHistory.'+date});
  // Catch legacy/unknown submitted work so old writing/story records are not invisible.
  const skipTop=new Set(['chapterAssessments','bjuAnswers','dailyMathSubmissions','v2Lessons','learningPassport','readingLog','readingGrades','grades','mathVideosWatched','subjectFlow']);
  const walk=(obj,pathParts,depth)=>{
@@ -71,6 +79,7 @@ function render(){
  panel.append(el('p','Read-only view of the same saved V1/V2 school record. This does not rewrite or migrate Gabriella’s work.','ph-muted'));
  if(root.dataset.parentDataReady!=='yes'){panel.append(el('p','Waiting for verified cloud progress…'));return;}
  const state=window.cloudberryStateApi?.exportState?.()||{},rows=collect(state);
+ const recent=rows.filter(r=>day(r.at||r.date)>='2026-12-05'&&day(r.at||r.date)<='2026-12-17');panel.append(el('p','December 5–17: '+recent.length+' saved evidence records across '+new Set(recent.map(r=>day(r.at||r.date))).size+' dates. Individual attempts and drafts are evidence, not separate completed assignments.'));
  const completions=rows.filter(r=>r.kind==='Completed lesson').length;
  const graded=rows.filter(r=>Number.isFinite(r.grade)),avg=graded.length?Math.round(graded.reduce((n,r)=>n+r.grade,0)/graded.length):null;
  const writing=rows.filter(r=>r.subject==='Language Arts'&&/artifact|submission|response|completed/i.test(r.kind+' '+r.summary));
@@ -83,7 +92,7 @@ function render(){
  for(const [title,items] of groups){
   const box=el('section',undefined,'ph-card');box.append(el('h3',title),el('p',items.length+' saved record(s)','ph-muted'));
   if(!items.length)box.append(el('p','No saved records surfaced in this category yet.','ph-muted'));
-  items.slice(0,30).forEach(r=>{const d=el('details');const s=el('summary',(r.at||r.date?when(r.at||r.date)+' · ':'')+r.kind+' · '+r.title+(Number.isFinite(r.grade)?' · '+r.grade+'%':''));d.append(s);if(r.summary)d.append(el('p',r.summary));for(const pair of r.details||[])d.append(el('p',pair[0]+': '+text(pair[1])));d.append(el('p','Record source: '+r.path,'ph-muted'));box.append(d);});
+  items.forEach(r=>{const d=el('details');const s=el('summary',(r.at||r.date?when(r.at||r.date)+' · ':'')+r.kind+' · '+r.title+(Number.isFinite(r.grade)?' · '+r.grade+'%':''));d.append(s);if(r.summary)d.append(el('p',r.summary));for(const pair of r.details||[])d.append(el('p',pair[0]+': '+text(pair[1])));d.append(el('p','Record source: '+r.path,'ph-muted'));box.append(d);});
   panel.append(box);
  }
  panel.append(el('p','If a day has no synced evidence, it stays “no evidence yet” rather than being counted as a zero or automatically marked incomplete.','ph-muted'));
