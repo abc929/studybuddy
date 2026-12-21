@@ -1,4 +1,5 @@
 import { firebaseConfig } from './firebase-config.js';
+import './math-assignment.js?v=20261221-lock1';
 
 const statusEl = document.getElementById('cloudStatus');
 const accountEl = document.getElementById('cloudAccount');
@@ -165,6 +166,8 @@ if (!configured) {
       Object.values(state.tasks || {}).some(Boolean) ||
       Number(state.stars) > 0 ||
       Object.keys(state.mathDaily || {}).length ||
+      Object.keys(state.subjectFlow?.dailyMathSets || {}).length ||
+      Object.keys(state.mathPracticeAttempts || {}).length ||
       Object.keys(state.gratitude || {}).length ||
       Object.keys(state.gratitudeHistory || {}).length ||
       Object.keys(state.subjectFlow?.done?.math || {}).length ||
@@ -226,8 +229,8 @@ if (!configured) {
       combined.subjectFlow.dailyMathSets={...(remote?.subjectFlow?.dailyMathSets||{}),...(local?.subjectFlow?.dailyMathSets||{})};
       for (const [key,entry] of Object.entries(remote?.subjectFlow?.dailyMathSets||{})) {
         const mine=local?.subjectFlow?.dailyMathSets?.[key]; if(!mine)continue;
-        const attempts=[...new Map([...(entry.attempts||[]),...(mine.attempts||[])].map(a=>[a.at||JSON.stringify(a),a])).values()];
-        combined.subjectFlow.dailyMathSets[key]={...entry,...mine,attempts};
+        // The first locked cloud assignment is authoritative; never substitute a local random draft.
+        combined.subjectFlow.dailyMathSets[key]=globalThis.CloudberryMathAssignment.merge(entry,mine);
       }
       combined.subjectFlow.mastered={...(remote?.subjectFlow?.mastered||{}),...(local?.subjectFlow?.mastered||{})};
       combined.subjectFlow.practiceGrades={...(local?.subjectFlow?.practiceGrades||{}),...(remote?.subjectFlow?.practiceGrades||{})};
@@ -382,6 +385,26 @@ if (!configured) {
       status('Google redirect sign-in failed: ' + (error.code || 'unknown error') + '.');
     });
     let reconnectNeeded=false,connecting=false,retryNeeded=false;
+    function mathReady(ready){document.documentElement.dataset.mathDataReady=ready?'yes':'no';window.dispatchEvent(new Event('cloudberry:math-ready'));}
+    // Atomic create-or-read on the existing student document, before exposing questions.
+    window.cloudberryLockMathAssignment=function(date,idx,candidate){
+      if(!currentUid||signedInRole!=='student'||document.documentElement.dataset.mathDataReady!=='yes')return Promise.reject(Error('Student cloud connection is not ready'));
+      const uid=currentUid,ref=dbSdk.doc(db,'classrooms','cloudberry','students','gabriella');
+      pendingWrites++;
+      const task=writeChain.then(()=>dbSdk.runTransaction(db,async tx=>{
+        if(currentUid!==uid||signedInRole!=='student')throw Error('Student session changed');
+        const snap=await tx.get(ref),remote=await unpackState(snap.data()?.state||{}),sets=remote.subjectFlow?.dailyMathSets||{};
+        const result=globalThis.CloudberryMathAssignment.lock(sets,date,idx,candidate);
+        if(JSON.stringify(sets[result.key])!==JSON.stringify(result.entry)){
+          remote.subjectFlow=remote.subjectFlow||{};remote.subjectFlow.dailyMathSets={...sets,[result.key]:result.entry};
+          if(currentUid!==uid||signedInRole!=='student')throw Error('Student session changed');
+          tx.set(ref,{state:await packState(remote),updatedAt:dbSdk.serverTimestamp()});
+        }
+        return result;
+      }));
+      writeChain=task.catch(e=>{console.warn('Math assignment transaction failed',e);});
+      return task.finally(()=>{pendingWrites--;});
+    };
     async function connect(user){
       if(connecting)return;connecting=true;reconnectNeeded=false;
       if (stopListening) stopListening();
@@ -389,6 +412,7 @@ if (!configured) {
       currentUid = user?.uid || null;
       signedInRole = null;
       document.documentElement.dataset.cloudRole = 'signed-out';
+      mathReady(false);
       document.documentElement.dataset.parentDataReady = 'no';
       delete document.documentElement.dataset.parentUpdatedAt;
       setSignedIn(user);
@@ -421,18 +445,19 @@ if (!configured) {
             window.cloudberryStateApi.importState(parentSnap.exists() ? await unpackState(parentSnap.data()?.state || {}) : {});
           }
           document.documentElement.dataset.parentDataReady = 'yes';
+          mathReady(true);
           window.dispatchEvent(new Event('cloudberry:parent-connected'));
           showParentOrProgress('mom');
           stopListening = dbSdk.onSnapshot(ref, {includeMetadataChanges:true}, async snap => {
-            if(snap.metadata.fromCache){document.documentElement.dataset.parentDataReady='no';return;}
+            if(snap.metadata.fromCache){document.documentElement.dataset.parentDataReady='no';mathReady(false);return;}
             document.documentElement.dataset.parentUpdatedAt = snap.data()?.updatedAt?.toDate?.()?.toISOString() || '';
             if (window.cloudberryStateApi?.importState) {
               window.cloudberryStateApi.importState(snap.exists() ? await unpackState(snap.data()?.state || {}) : {});
             }
             document.documentElement.dataset.parentDataReady = 'yes';
+            mathReady(true);
             window.dispatchEvent(new Event('cloudberry:parent-connected'));
             status('Parent view connected · read-only progress');
-            showParentOrProgress('mom');
           }, error => { console.error(error); document.documentElement.dataset.parentDataReady='no'; status('Could not load parent view. Check account permissions and Firestore rules.'); });
           return;
         }
@@ -447,7 +472,7 @@ if (!configured) {
           const local = window.cloudberryStateApi?.exportState?.();
           if (!hasActivity(remote) && hasActivity(local)) {
             // A blank caregiver-device setup must not erase existing study-device progress.
-            await dbSdk.setDoc(ref, { state: await packState(mergeStudentData({}, local)), updatedAt: dbSdk.serverTimestamp() });
+            await dbSdk.setDoc(ref, { state: await packState(mergeStudentData(remote, local)), updatedAt: dbSdk.serverTimestamp() });
           } else if (remote && window.cloudberryStateApi?.importState) {
             const merged = mergeStudentData(remote, local);
             try{window.cloudberryStateApi.importState(merged);}catch(e){console.warn('Local cache unavailable',e);}
@@ -462,6 +487,7 @@ if (!configured) {
           }
         }
         if (currentUid !== user.uid) return;
+        mathReady(true);
         const recordAttendance=()=>{
           if(signedInRole!=='student'||currentUid!==user.uid)return;
           const api=window.cloudberryStateApi,st=api?.exportState?.();if(!st)return;
