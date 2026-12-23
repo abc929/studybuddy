@@ -73,3 +73,11 @@ test('read-only account guard blocks student answer controls and preserves navig
   assert.ok(await page.locator('#today input').isEnabled());
  }finally{await browser.close();}
 });
+
+
+test('curriculum and chapter progress end-to-end, isolated from Firebase', {timeout: 125000}, async()=>{
+  const {execFile}=require('node:child_process');
+  const {promisify}=require('node:util');
+  const r=await promisify(execFile)(process.execPath,['tests/curriculum-browser.cjs'],{timeout:115000});
+  assert.match(r.stdout,/PASS: subject switch/);
+});

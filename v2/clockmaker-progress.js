@@ -25,7 +25,7 @@ const make=(tag,txt,attrs={})=>{const n=document.createElement(tag);if(txt!=null
 const fmt=t=>t?new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const entries=()=>state().clockmakerChapters||{}, get=n=>entries()[n]||{};
 const progress=make('section',null,{id:'clockmakerProgress',class:'section card'}), parentPanel=make('section',null,{id:'clockmakerMomProgress',class:'section card'}), form=make('section',null,{id:'clockmakerCourseQuestions',class:'section card'});
-view.prepend(progress);view.append(form);mom.prepend(parentPanel);
+view.prepend(progress);view.append(form);const journal=document.getElementById("parentActivityJournal");if(journal?.after)journal.after(parentPanel);else mom.prepend(parentPanel);
 let selected=Number(sel.value),lastPositionSave=0,restored=false,lastOpen=0;const draft={};
 function update(n,patch){if(!can()||!Number.isInteger(n)||n<1||n>22)return false;const s=JSON.parse(JSON.stringify(state())),at=new Date().toISOString();s.clockmakerChapters={...(s.clockmakerChapters||{}),[n]:{...(s.clockmakerChapters?.[n]||{}),...patch,updatedAt:at}};api().importState(s);window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:JSON.parse(JSON.stringify(s))}));return true;}
 function latest(){return Object.entries(entries()).filter(([,a])=>a.startedAt||a.completedAt||a.audioReachedEnd).sort((a,b)=>String(b[1].updatedAt||'').localeCompare(String(a[1].updatedAt||'')))[0];}

@@ -51,3 +51,5 @@ test('recovery scanner parses and is loaded before cloud sync',()=>{
  assert.ok(html.indexOf('v2/schoolwork-recovery.js')>=0);
  assert.ok(html.indexOf('v2/schoolwork-recovery.js')<html.indexOf('cloud-sync.js'));
 });
+
+require("../tests/curriculum-unit.cjs");
