@@ -8,9 +8,9 @@
  const locked=el=>{
   const view=el.closest('.view');if(!view||view.id==='mom')return false;
   if(student())return false;
-  if(el.matches('input,textarea,[contenteditable="true"]'))return !el.matches('input[type="search"]');
+  if(el.matches('input,textarea,[contenteditable="true"]'))return !el.matches('input[type="search"],.curriculumPdfChoice');
   if(el.matches('button'))return !safeButton(el);
-  if(el.matches('select'))return !['clockmakerChapter','branchesDay','localLesson'].includes(el.id);
+  if(el.matches('select'))return !['clockmakerChapter','branchesDay','localLesson','storySelect','curriculumScience','curriculumSocial','curriculumWriting'].includes(el.id);
   return false;
  };
  const apply=()=>{

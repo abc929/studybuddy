@@ -197,6 +197,15 @@ if (!configured) {
     }
     function mergeStudentData(remote, local) {
       const combined = {...local, ...remote};
+      combined.curriculumAttempts={...(remote?.curriculumAttempts||{}),...(local?.curriculumAttempts||{})};
+      combined.clockmakerChapters={...(remote?.clockmakerChapters||{})};
+      for(const [chapter,mine] of Object.entries(local?.clockmakerChapters||{})){
+        const theirs=combined.clockmakerChapters[chapter]||{};
+        const latest=String(mine.updatedAt||'')>=String(theirs.updatedAt||'')?mine:theirs;
+        const finished=[mine.completedAt,theirs.completedAt].filter(Boolean).sort()[0];
+        const submitted=String(mine.questionsSubmittedAt||'')>=String(theirs.questionsSubmittedAt||'')?mine:theirs;
+        combined.clockmakerChapters[chapter]={...theirs,...mine,...latest,...(finished?{completedAt:finished}:{}),...(submitted.questionsSubmittedAt?{questionsSubmittedAt:submitted.questionsSubmittedAt,answers:submitted.answers||[]}:{}),audioReachedEnd:!!(mine.audioReachedEnd||theirs.audioReachedEnd)};
+      }
       const old = {...(local?.gratitude || {})};
       try {
         for (let i=0; i<localStorage.length; i++) {
