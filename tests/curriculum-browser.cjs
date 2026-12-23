@@ -21,7 +21,7 @@ await page.locator('#curriculum-Science button').last().click();assert.match(awa
 await page.locator('#curriculumWriting').selectOption('WR-1');await page.locator('#curriculum-Writing textarea').fill('Test writing response, not real schoolwork');await page.locator('#curriculum-Writing button').last().click();
 assert.equal(await page.evaluate(()=>Object.keys(cloudberryStateApi.exportState().curriculumAttempts||{}).length),3);
 assert.equal(await page.evaluate(()=>CloudberryCurriculum.completedOn('SCI-B-1','2027-01-04',cloudberryStateApi.exportState())),true);
-await page.locator('[data-view="clockmaker"]').click();await page.locator('#clockmakerChapter').selectOption('2');assert.match(await page.locator('#clockmakerCourseQuestions').innerText(),/printed page 105/);
+await page.locator('[data-view="clockmaker"]').click();assert.equal(await page.evaluate(()=>CloudberryClockmaker.assignmentForLesson(25).join(',')),'5');assert.match(await page.locator('#clockmakerProgress').innerText(),/Book position/);await page.locator('#clockmakerChapter').selectOption('2');assert.match(await page.locator('#clockmakerCourseQuestions').innerText(),/printed page 105/);
 await page.locator('#clockmakerCourseQuestions button').first().click();
 await page.locator('#clockmakerCourseQuestions select').nth(0).selectOption({label:'Ask the two girls in the forest for help'});
 await page.locator('#clockmakerCourseQuestions select').nth(1).selectOption({label:'True'});
