@@ -24,10 +24,11 @@ test('student lessons, parent reflections and print center render in a browser',
   assert.ok(await page.locator('#v2Civics').isVisible());
   assert.match(await page.locator('#v2Science h2').textContent(),/soil erosion/);
   const fields=page.locator('#v2Science textarea');
-  await fields.nth(0).fill('Rain carries soil down a hill.');
-  await fields.nth(1).fill('Erosion moves soil away.');
+  await page.locator('#v2Science input[name="v2Science-0"][value="0"]').check();
+  await page.locator('#v2Science input[name="v2Science-1"][value="1"]').check();
+  await fields.fill('Rain carries soil down a hill. Compare bare soil and grass-covered soil with the same water and slope, then measure runoff.');
   await page.locator('#v2Science button[type=submit]').click();
-  assert.match(await page.locator('#v2Science').textContent(),/Submitted/);
+  assert.match(await page.locator('#v2Science').textContent(),/Submitted · 100%/);
   assert.equal(await page.evaluate(()=>window.saved.length),1);
   await page.evaluate(()=>{document.documentElement.dataset.cloudRole='parent';});
   await page.waitForFunction(()=>document.getElementById('v2PrintCenter').textContent.includes('Print for'));
