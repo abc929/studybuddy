@@ -8,7 +8,7 @@ const entries=(s=state())=>Object.values(s.curriculumAttempts||{});
 const attempts=(id,s=state())=>entries(s).filter(a=>a.lessonId===id).sort((a,b)=>b.at.localeCompare(a.at));
 const done=a=>a&&(a.subject==='Writing'||a.correct===a.total);
 const complete=(id,s)=>attempts(id,s).some(done);
-function planForDate(date,s){if(date<'2027-01-04')return [];const weekday=new Date(date+'T12:00:00').getDay();if(!weekday||weekday===6)return [];const subjects=weekday===5?['Science','Writing']:weekday%2?['Science']:['Social Studies'];
+function planForDate(date,s){if(date==='2026-12-23')return ['SCI-B-1','SS-B-1'].map(id=>lessons.find(l=>l.id===id)).filter(Boolean);if(date<'2027-01-04')return [];const weekday=new Date(date+'T12:00:00').getDay();if(!weekday||weekday===6)return [];const subjects=weekday===5?['Science','Writing']:weekday%2?['Science']:['Social Studies'];
 return subjects.map(subject=>lessons.filter(l=>l.subject===subject).find(l=>!attempts(l.id,s).some(a=>done(a)&&a.day<date))).filter(Boolean);}
 function completedOn(id,date,s){return attempts(id,s).some(a=>a.day<=date&&done(a));}
 const make=(tag,txt,attrs={})=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
@@ -50,7 +50,10 @@ function renderParent(){const s=state(),loaded=parent()&&root.dataset.parentData
  for(const subject of ['Science','Social Studies','Writing']){const subset=lessons.filter(l=>l.subject===subject),num=subset.filter(l=>complete(l.id,s)).length;parentBox.append(make('p',subject+': '+num+' / '+subset.length+' '+(subject==='Writing'?'submitted':'mastered')));}
  for(const a of entries(s).sort((a,b)=>b.at.localeCompare(a.at))){const d=make('details');d.append(make('summary',a.title+' · '+a.day+' · '+(a.subject==='Writing'?'Awaiting parent review':a.pct+'%')));if(a.response)d.append(make('p',a.response));else for(const [i,q] of (bank[a.lessonId]||[]).entries())d.append(make('p',q.question+' — '+(a.answers?.[i]||'No answer')+' · correct: '+q.answers[0]));parentBox.append(d);}
 }
-function refresh(){for(const sub of Object.keys(panels))render(sub);renderParent();}
+// When a supplemental lesson is assigned, suppress the legacy Miacademy prompt for that subject only.
+const assignmentStyle=make('style',`html[data-curriculum-science-today="yes"] #science-tab .assignedSubjectIntro,html[data-curriculum-social-today="yes"] #social-tab .assignedSubjectIntro{display:none!important}`);
+document.head.append(assignmentStyle);
+function refresh(){const assigned=planForDate(day(),state());root.dataset.curriculumScienceToday=assigned.some(l=>l.subject==='Science')?'yes':'no';root.dataset.curriculumSocialToday=assigned.some(l=>l.subject==='Social Studies')?'yes':'no';for(const sub of Object.keys(panels))render(sub);renderParent();}
 for(const [subject,view] of [['Science','science-tab'],['Social Studies','social-tab'],['Writing','science-tab']]){const p=make('section',null,{class:'section card',id:'curriculum-'+subject.replace(' ','-')});panels[subject]=p;document.getElementById(view)?.prepend(p);}
 document.getElementById('mom')?.append(parentBox);
 window.CloudberryCurriculum={planForDate,completedOn,openLesson(id){const l=lessons.find(x=>x.id===id);if(!l)return;selected[l.subject]=id;render(l.subject);panels[l.subject]?.scrollIntoView({block:'start'});}};
