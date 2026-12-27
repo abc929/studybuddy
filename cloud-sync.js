@@ -204,7 +204,9 @@ if (!configured) {
         const latest=String(mine.updatedAt||'')>=String(theirs.updatedAt||'')?mine:theirs;
         const finished=[mine.completedAt,theirs.completedAt].filter(Boolean).sort()[0];
         const submitted=String(mine.questionsSubmittedAt||'')>=String(theirs.questionsSubmittedAt||'')?mine:theirs;
-        combined.clockmakerChapters[chapter]={...theirs,...mine,...latest,...(finished?{completedAt:finished}:{}),...(submitted.questionsSubmittedAt?{questionsSubmittedAt:submitted.questionsSubmittedAt,answers:submitted.answers||[]}:{}),audioReachedEnd:!!(mine.audioReachedEnd||theirs.audioReachedEnd)};
+        const readAt=[mine.readAt,theirs.readAt].filter(Boolean).sort()[0];
+        const reports=[mine,theirs].filter(x=>x.readReportedAt).sort((a,b)=>String(a.readReportedAt).localeCompare(String(b.readReportedAt)));const report=reports[0];
+        combined.clockmakerChapters[chapter]={...theirs,...mine,...latest,...(finished?{completedAt:finished}:{}),...(readAt?{readAt}:{}),...(report?{readReportedAt:report.readReportedAt,readOn:reports.find(x=>x.readOn)?.readOn||null}:{}),...(submitted.questionsSubmittedAt?{questionsSubmittedAt:submitted.questionsSubmittedAt,answers:submitted.answers||[]}:{}),audioReachedEnd:!!(mine.audioReachedEnd||theirs.audioReachedEnd)};
       }
       const old = {...(local?.gratitude || {})};
       try {
