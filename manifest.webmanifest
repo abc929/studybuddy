@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Cloudberry Academy",
+  "short_name": "Cloudberry",
+  "description": "Cloudberry Academy's private student and parent study companion",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbfaf6",
+  "theme_color": "#f8f6f0",
+  "icons": [
+    {
+      "src": "./icons/cloudberry-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/cloudberry-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
