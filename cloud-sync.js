@@ -2,6 +2,8 @@ import { firebaseConfig } from './firebase-config.js';
 import './math-assignment.js?v=20261221-lock1';
 
 const statusEl = document.getElementById('cloudStatus');
+const canSync = () => globalThis.CloudberryConnection?.canSync() ?? (navigator.onLine !== false);
+function requireConnection(){if(!canSync())throw Error('Offline: cloud sync is paused.');}
 const accountEl = document.getElementById('cloudAccount');
 const signInButton = document.getElementById('cloudSignIn');
 const signOutButton = document.getElementById('cloudSignOut');
@@ -115,6 +117,12 @@ if (!configured) {
     status('Firebase app loaded · checking Auth initialization');
     const auth = authSdk.getAuth(app);
     const db = dbSdk.getFirestore(app);
+    let networkOperation=Promise.resolve();
+    function applyNetwork(){
+      networkOperation=networkOperation.catch(()=>{}).then(()=>canSync()?dbSdk.enableNetwork(db):dbSdk.disableNetwork(db));
+      return networkOperation;
+    }
+    if(!canSync())await applyNetwork();
     status('Firebase initialized · ready for Google sign-in');
     // Do not force persistence before the user initiates sign-in: a failed Auth init can block diagnostics.
     // Firebase Auth uses browser-local persistence by default on supported browsers.
@@ -261,6 +269,7 @@ if (!configured) {
     // Explicit additive recovery, serialized with normal saves.
     window.cloudberryRecoveryCloud={
       async merge(candidate){
+        requireConnection();
         if(!currentUid||signedInRole!=='student')throw Error('Student account required');
         const uid=currentUid,ref=dbSdk.doc(db,'classrooms','cloudberry','students','gabriella');
         const safe=JSON.parse(JSON.stringify(candidate));
@@ -285,6 +294,7 @@ if (!configured) {
         const operation=writeChain.then(async()=>{
           if(uid!==currentUid||signedInRole!=='student')throw Error('Student session changed');
           await dbSdk.runTransaction(db,async tx=>{
+            requireConnection();
             added=0;conflicts=0;expected=[];
             const snap=await tx.get(ref),remote=await unpackState(snap.data()?.state||{});
             const next=fill(remote,safe);
@@ -326,6 +336,7 @@ if (!configured) {
     };
     signInButton?.addEventListener('click', async () => {
       try {
+        requireConnection();
         // Start the popup immediately from the trusted tap/click. Safari may block
         // it if we await a network check before calling signInWithPopup.
         // Do not change Firebase data, auth persistence, or role permissions here.
@@ -369,14 +380,15 @@ if (!configured) {
     // Test signals live in a separate Firestore document and never touch student state.
     const artCollection=dbSdk.collection(db,'classrooms','cloudberry','students','gabriella','artwork');
     window.cloudberryArtCloud={
-      async list(){if(!currentUid||!['student','parent'].includes(signedInRole))throw Error('Sign in first');const snap=await dbSdk.getDocsFromServer(artCollection);return snap.docs.map(d=>d.data());},
-      async save(record){if(!currentUid||signedInRole!=='student')throw Error('Student sign-in required');const ref=dbSdk.doc(artCollection,record.id);const existing=await dbSdk.getDocFromServer(ref);if(!existing.exists())await dbSdk.setDoc(ref,record);}
+      async list(){requireConnection();if(!currentUid||!['student','parent'].includes(signedInRole))throw Error('Sign in first');const snap=await dbSdk.getDocsFromServer(artCollection);return snap.docs.map(d=>d.data());},
+      async save(record){requireConnection();if(!currentUid||signedInRole!=='student')throw Error('Student sign-in required');const ref=dbSdk.doc(artCollection,record.id);const existing=await dbSdk.getDocFromServer(ref);if(!existing.exists())await dbSdk.setDoc(ref,record);}
     };
     const testRef = dbSdk.doc(db, 'syncTests', 'cloudberry-parent');
     let signedInRole = null;
     const testStatus = document.getElementById('syncTestStatus');
     const testMessage = message => { if (testStatus) testStatus.textContent = message; };
     document.getElementById('syncTestWrite')?.addEventListener('click', async () => {
+      if (!canSync()) { testMessage('Offline: cloud test paused.'); return; }
       if (signedInRole !== 'parent') { testMessage('Parent account required.'); return; }
       try {
         const signal = 'TEST-' + Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -385,6 +397,7 @@ if (!configured) {
       } catch (e) { console.error(e); testMessage('Test failed: permission or connection problem. No schoolwork was changed.'); }
     });
     document.getElementById('syncTestRead')?.addEventListener('click', async () => {
+      if (!canSync()) { testMessage('Offline: cloud test paused.'); return; }
       if (signedInRole !== 'parent') { testMessage('Parent account required.'); return; }
       try {
         const snap = await dbSdk.getDocFromServer(testRef);
@@ -399,10 +412,12 @@ if (!configured) {
     function mathReady(ready){document.documentElement.dataset.mathDataReady=ready?'yes':'no';window.dispatchEvent(new Event('cloudberry:math-ready'));}
     // Atomic create-or-read on the existing student document, before exposing questions.
     window.cloudberryLockMathAssignment=function(date,idx,candidate){
+      if(!canSync())return Promise.reject(Error('Offline: use an existing locked assignment; reconnect to load new work.'));
       if(!currentUid||signedInRole!=='student'||document.documentElement.dataset.mathDataReady!=='yes')return Promise.reject(Error('Student cloud connection is not ready'));
       const uid=currentUid,ref=dbSdk.doc(db,'classrooms','cloudberry','students','gabriella');
       pendingWrites++;
       const task=writeChain.then(()=>dbSdk.runTransaction(db,async tx=>{
+          requireConnection();
         if(currentUid!==uid||signedInRole!=='student')throw Error('Student session changed');
         const snap=await tx.get(ref),remote=await unpackState(snap.data()?.state||{}),sets=remote.subjectFlow?.dailyMathSets||{};
         const result=globalThis.CloudberryMathAssignment.lock(sets,date,idx,candidate);
@@ -433,6 +448,7 @@ if (!configured) {
         status('Gabriella signs in with her student Google account; Angela uses her separate parent account.');
         return;
       }
+      if(!canSync()){connecting=false;reconnectNeeded=true;status('Offline · connection pending. Keep local schoolwork on this device.');return;}
       status('Checking account permissions…');
       try {
         const accessSnap = await dbSdk.getDoc(dbSdk.doc(db, 'access', user.uid));
@@ -474,6 +490,7 @@ if (!configured) {
         }
         const firstRead = await dbSdk.getDocFromServer(ref);
         if(currentUid!==user.uid||signedInRole!=='student')return;
+        requireConnection();
         if (!firstRead.exists()) {
           const local = window.cloudberryStateApi?.exportState?.();
           if (!local) throw new Error('Study progress is not ready.');
@@ -489,6 +506,7 @@ if (!configured) {
             try{window.cloudberryStateApi.importState(merged);}catch(e){console.warn('Local cache unavailable',e);}
             if (JSON.stringify(merged) !== JSON.stringify(remote)) {
               writeChain=writeChain.then(()=>dbSdk.runTransaction(db,async tx=>{
+          requireConnection();
                 if(currentUid!==user.uid||signedInRole!=='student')throw Error('Student session changed');
                 const latest=await tx.get(ref);
                 const next=mergeStudentData(await unpackState(latest.data()?.state||{}),merged);
@@ -530,7 +548,7 @@ if (!configured) {
       }finally{connecting=false;}
     }
     authSdk.onAuthStateChanged(auth,connect);
-    function reconnect(){if(reconnectNeeded&&!connecting&&auth.currentUser&&navigator.onLine)connect(auth.currentUser);}
+    function reconnect(){if(reconnectNeeded&&!connecting&&auth.currentUser&&canSync())connect(auth.currentUser);}
     window.addEventListener('online',reconnect);
     window.addEventListener('pageshow',reconnect);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconnect()});
@@ -561,6 +579,7 @@ if (!configured) {
       return rows;
     }
     window.cloudberryServerAudit=async(day)=>{
+      requireConnection();
       if(!currentUid||!['parent','student'].includes(signedInRole))throw Error('Authorized sign-in required');
       const uid=currentUid,ref=dbSdk.doc(db,'classrooms','cloudberry','students','gabriella');
       const snap=await dbSdk.getDocFromServer(ref);
@@ -582,25 +601,36 @@ if (!configured) {
     }
     window.addEventListener('cloudberry:parent-connected',mountAudit);
     function retryLocalProgress(){
-      if (!currentUid || signedInRole !== 'student' || pendingWrites || !retryNeeded) return;
+      if (!canSync() || !currentUid || signedInRole !== 'student' || pendingWrites || !retryNeeded) return;
       const snapshot=window.cloudberryStateApi?.exportState?.();
       if(snapshot)window.dispatchEvent(new CustomEvent('cloudberry:save',{detail:snapshot}));
     }
     window.addEventListener('online',retryLocalProgress);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryLocalProgress()});
     setInterval(retryLocalProgress,60000);
+    let saveVersion=0;
+    window.addEventListener('cloudberry:connection', async ()=>{
+      if(!canSync())status('Offline · cloud syncing paused; device data retained.');
+      try{await applyNetwork();if(canSync()){reconnect();retryLocalProgress();}}catch(e){console.warn('Connection transition failed',e);}
+    });
+    // Reconcile a connection change that may have happened while the SDK was loading.
+    applyNetwork().catch(e=>console.warn('Initial connection reconciliation failed',e));
     window.addEventListener('cloudberry:save', (event) => {
       // Only the signed-in STUDENT can write the Gabriella document. Tab visibility is not an authorization signal.
       if (!currentUid || signedInRole !== 'student' || !event.detail) return;
       retryNeeded = true;
+      const version=++saveVersion;
+      if(!canSync()){status('Offline · cloud save pending. Keep this device data.');return;}
       const uid = currentUid;
       const ref = dbSdk.doc(db, 'classrooms', 'cloudberry', 'students', 'gabriella');
       const snapshot = JSON.parse(JSON.stringify(event.detail));
       pendingWrites++;
       writeChain = writeChain.then(() => {
-        if (currentUid !== uid||signedInRole!=='student') return;
+        if (currentUid !== uid||signedInRole!=='student') throw Error('Student session changed');
+        requireConnection();
         status('Saving progress securely…');
         return dbSdk.runTransaction(db, async tx => {
+          requireConnection();
           const latest=await tx.get(ref);
           const remote=await unpackState(latest.data()?.state||{});
           const next=mergeStudentData(remote,snapshot);
@@ -613,10 +643,11 @@ if (!configured) {
             }
           }
           if(currentUid!==uid||signedInRole!=='student')throw Error('Student session changed during save');
+          requireConnection();
           tx.set(ref,{state:await packState(next),updatedAt:dbSdk.serverTimestamp()});
         });
       }).then(() => {
-        if (currentUid === uid && signedInRole==='student') { retryNeeded=false; status('Saved securely · updates appear on your other signed-in device.'); }
+        if (currentUid === uid && signedInRole==='student' && version===saveVersion) { retryNeeded=false; status(canSync()?'Saved securely · updates appear on your other signed-in device.':'Cloud acknowledged previous save · offline now.'); }
       }).catch((error) => {
         console.error(error);
         if (currentUid === uid) { retryNeeded=true; status('Cloud save failed ('+(error.code||'unknown')+'): '+String(error.message||'').slice(0,180)+'. Local progress retained.'); }

@@ -50,10 +50,33 @@ function workspace(a,b,options={}){
  });
  return {box,fields,m,values:()=>Object.fromEntries(fields.map(f=>[f.key,f.n.value])),filled:()=>fields.every(f=>f.n.value.trim()),attempted:()=>fields.some(f=>f.n.value.trim()),score:()=>{let ok=true;const wrong=[];for(const f of fields){const valid=f.n.value.trim()!==''&&/^\d+$/.test(f.n.value.trim())&&Number(f.n.value)===f.expected;f.n.setAttribute('aria-invalid',String(!valid));f.n.style.borderColor=valid?'#56856e':'#bc3d5e';if(!valid){ok=false;wrong.push(f.desc);}}return {ok,wrong};},response:()=>{const q=m.steps.map((_,i)=>fields.find(f=>f.key==='q'+i)?.n.value||'').join(''),r=fields.find(f=>f.key==='r'+(m.steps.length-1))?.n.value||'';return q+(r&&r!=='0'?' R '+r:'');}};
 }
+// Original division picture: equal-size groups in the current place-value column.
+function divisionPicture(m,step){
+ const s=m.steps[step],box=el('div',null,{role:'img','aria-label':s.partial+' split into '+m.b+' groups of '+s.q+', with '+s.rest+' left'});
+ const place=['ones','tens','hundreds','thousands','ten-thousands'][m.digits.length-1-s.end]||'place-value units';
+ box.style.cssText='padding:14px;background:#fffaf0;border:1px solid #dfcaaa;border-radius:14px;margin:10px 0';
+ box.append(el('strong','Picture it: '+s.partial+' '+place+' shared among '+m.b+' groups'));
+ const rows=el('div');rows.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:8px;margin:12px 0';
+ for(let j=0;j<m.b;j++){
+   const group=el('div');group.style.cssText='background:#eaf4e8;border:1px solid #88ad89;border-radius:12px;padding:8px;min-height:58px;text-align:center';
+   group.append(el('small','Group '+(j+1)));
+   const dots=el('div');dots.style.cssText='display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:4px;';
+   if(!s.q)dots.append(el('small','0'));
+   for(let k=0;k<s.q;k++){const token=el('span','●');token.style.color='#42764e';token.setAttribute('aria-hidden','true');dots.append(token);}
+   group.append(dots);rows.append(group);
+ }
+ box.append(rows);
+ const leftover=el('div');leftover.style.cssText='display:flex;gap:5px;align-items:center;flex-wrap:wrap';
+ leftover.append(el('strong',s.rest+' left over:'));
+ if(!s.rest)leftover.append(el('span','None'));
+ for(let k=0;k<s.rest;k++){const token=el('span','●');token.style.color='#be762b';token.setAttribute('aria-hidden','true');leftover.append(token);}
+ box.append(leftover);return box;
+}
+
 function guide(a,b){
  const m=model(a,b),section=el('section',null,{class:'quizbox'});let reveal=0;const h=el('h3','Let’s learn together · '+a.toLocaleString()+' ÷ '+b),view=el('div'),explanation=el('p'),next=btn('Show next step'),restart=btn('Start example again');
  function render(){view.replaceChildren(workspace(a,b,{reveal}).box);if(reveal===0){explanation.textContent='Start on the left. Divide, multiply, subtract, then bring down.';next.disabled=false;next.textContent='Show next step';return;}
- const s=m.steps[reveal-1],n=m.steps[reveal];explanation.textContent=(reveal===1&&m.digits[0]<b?'The first digit is smaller than '+b+', so start with '+s.partial+'. ':'')+'Divide: '+s.partial+' ÷ '+b+' gives '+s.q+'. Multiply: '+s.q+' × '+b+' = '+s.product+'. Subtract: '+s.partial+' − '+s.product+' = '+s.rest+'. '+(n?'Bring down '+m.digits[n.end]+' to make '+n.partial+'.':'Answer: '+answer(a,b)+'. Check: '+m.quotient+' × '+b+(m.remainder?' + '+m.remainder:'')+' = '+a+'.');next.disabled=reveal===m.steps.length;next.textContent=next.disabled?'Example complete ✓':'Show next step';}
+ const s=m.steps[reveal-1],n=m.steps[reveal];view.append(divisionPicture(m,reveal-1));explanation.textContent=(reveal===1&&m.digits[0]<b?'The first digit is smaller than '+b+', so start with '+s.partial+'. ':'')+'Divide: '+s.partial+' ÷ '+b+' gives '+s.q+'. Multiply: '+s.q+' × '+b+' = '+s.product+'. Subtract: '+s.partial+' − '+s.product+' = '+s.rest+'. '+(n?'Bring down '+m.digits[n.end]+' to make '+n.partial+'.':'Answer: '+answer(a,b)+'. Check: '+m.quotient+' × '+b+(m.remainder?' + '+m.remainder:'')+' = '+a+'.');next.disabled=reveal===m.steps.length;next.textContent=next.disabled?'Example complete ✓':'Show next step';}
  next.onclick=()=>{if(reveal<m.steps.length){reveal++;render();}};restart.onclick=()=>{reveal=0;render();};section.append(h,el('p','D — Divide   •   M — Multiply   •   S — Subtract   •   B — Bring down'),view,explanation,next,restart);render();return section;
 }
 function renderDivision(panel,{date,round,draft,attempts,saveDraft,submitAttempt}){
