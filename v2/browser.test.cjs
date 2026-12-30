@@ -82,3 +82,43 @@ test('curriculum and chapter progress end-to-end, isolated from Firebase', {time
   const r=await promisify(execFile)(process.execPath,['tests/curriculum-browser.cjs'],{timeout:115000});
   assert.match(r.stdout,/PASS: subject switch/);
 });
+
+test('optional wellness routine stays out of school records and resets on role change',async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'America/New_York'});
+  await page.clock.install({time:new Date('2026-12-30T16:00:00Z')});
+  await page.setContent('<html><head></head><body><section id="today"><div id="dailyLessonPlan">Assignments</div></section><section id="mom"></section></body></html>');
+  await page.evaluate(()=>{document.documentElement.dataset.cloudRole='student';window.saved=0;window.cloudberryStateApi={importState(){throw Error('Wellness must not write student state')},exportState(){throw Error('Wellness must not read student state')}};window.addEventListener('cloudberry:save',()=>window.saved++);});
+  await page.addScriptTag({content:fs.readFileSync('wellness.js','utf8')});
+  const corner=page.locator('#cloudberryWellness');
+  assert.ok(await corner.isVisible());assert.equal(await page.locator('#cloudberryWellnessParent').isVisible(),false);
+  assert.equal(await corner.evaluate(e=>e.nextElementSibling.id),'dailyLessonPlan');
+  await corner.getByRole('button',{name:'😟 Worried'}).click();
+  assert.match(await page.locator('#wellnessCheckInResponse').textContent(),/trusted grown-up/);
+  await corner.getByRole('button',{name:'Skip / clear'}).click();
+  assert.equal(await page.locator('#wellnessCheckInResponse').textContent(),'');
+  await corner.getByRole('button',{name:'Start 20-min focus'}).click();
+  assert.match(await page.locator('#wellnessTimerDisplay').textContent(),/Focus · 20:00/);
+  await corner.getByRole('button',{name:'Start 3-min movement break'}).click();
+  assert.match(await page.locator('#wellnessTimerDisplay').textContent(),/Movement · 3:00/);
+  await page.clock.fastForward(180001);
+  assert.match(await page.locator('#wellnessTimerStatus').textContent(),/Break finished/);
+  await corner.getByRole('button',{name:'I took a moment to reflect'}).click();
+  assert.match(await page.locator('#wellnessReflectionStatus').textContent(),/Rest well/);
+  await corner.getByRole('button',{name:'😤 Frustrated'}).click();
+  await page.evaluate(()=>document.documentElement.dataset.cloudRole='parent');
+  await page.waitForFunction(()=>document.getElementById('cloudberryWellness').hidden);
+  assert.ok(await page.locator('#cloudberryWellnessParent').isVisible());
+  assert.equal(await page.locator('#wellnessCheckInResponse').textContent(),'');
+  assert.equal(await page.locator('#wellnessReflectionStatus').textContent(),'');
+  assert.equal(await page.evaluate(()=>window.saved),0);
+  assert.equal(await page.evaluate(()=>document.querySelector('#dailyLessonPlan').textContent),'Assignments');
+  await page.evaluate(()=>document.documentElement.dataset.cloudRole='student');
+  await page.waitForFunction(()=>!document.getElementById('cloudberryWellness').hidden);
+  assert.equal(await corner.locator('[aria-pressed="true"]').count(),0);
+  await corner.getByRole('button',{name:'Start 20-min focus'}).click();
+  await corner.getByRole('button',{name:'Stop timer'}).click();
+  assert.match(await page.locator('#wellnessTimerStatus').textContent(),/Timer stopped/);
+ }finally{await browser.close();}
+});
