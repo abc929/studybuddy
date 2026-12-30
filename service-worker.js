@@ -1,6 +1,6 @@
 /* Public static shell only. Never cache Firebase, authentication endpoints,
  * student records, cloud responses, query-based snapshots or arbitrary requests. */
-const CACHE='cloudberry-static-20261228-v1';
+const CACHE='cloudberry-static-20261230-wellness';
 const FILES=[
   "./index.html",
   "./manifest.webmanifest",
@@ -28,6 +28,7 @@ const FILES=[
   "./v2/curriculum-content.js?v=20261227-holiday",
   "./v2/curriculum.js?v=20261227-holiday",
   "./v2/clockmaker-progress.js?v=20261227-reflections",
+  "./wellness.js?v=20261230",
   "./install-app.js?v=20261228"
 ];
 const SCOPE=self.registration.scope;
