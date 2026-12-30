@@ -16,6 +16,7 @@ test('shell assets cached, no external cloud origins',async()=>{
  const h=harness();let done;h.events.install({waitUntil:p=>done=p});await done;
  assert.ok(h.added.includes(base+'index.html'));
  assert.ok(h.added.includes(base+'icons/cloudberry-192.png'));
+ assert.ok(h.added.includes(base+'wellness.js?v=20261230'));
  assert.ok(h.added.every(url=>url.startsWith(base)));
 });
 test('offline shell and exact public asset fallback',async()=>{
